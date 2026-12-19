@@ -1,0 +1,33 @@
+# Timi
+
+Draft a speech the way you text yourself, then shape it by moving the bubbles.
+
+Send each idea, line or story as its own message. Then hold a bubble to move it, pause it over another to join them, press Return inside one to split it, and swipe to delete or to park an idea for later. Read mode shows the speech as text, with a rehearsal timer, and saves it as a Word file.
+
+**Private by design.** Timi has no server and no account. Your speeches are kept in your browser's local storage on your device and never leave it, unless you copy a backup or export a file yourself.
+
+## Install it
+
+Open the site, then:
+
+- **iPhone and iPad (Safari):** Share → Add to Home Screen.
+- **Android (Chrome):** ⋮ → Install app.
+- **Mac:** Safari → File → Add to Dock, or Chrome/Edge → Install Timi (icon in the address bar).
+- **Windows:** Edge or Chrome → Install Timi (icon in the address bar).
+
+It works offline once it has been opened.
+
+## Develop
+
+```sh
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # into dist/
+```
+
+Every push to `main` builds and publishes the site with GitHub Pages (see `.github/workflows/deploy.yml`). In the repository's Settings → Pages, set **Source** to **GitHub Actions** once.
+
+## Made with
+
+- [Liquid Glass](https://github.com/bilalgursen/liquid-glass) by Bilal Gürsen (MIT): the glass controls, menus, dialogs and toasts, drawn with WebGL2. Its files are copied unchanged into `src/components/liquid-glass/`, with its license and source commit.
+- React, Vite, Tailwind CSS and Hugeicons.

@@ -1,0 +1,567 @@
+@import 'tailwindcss';
+
+/* The kit's `dark:` follows <html data-theme="dark">, set from the system in index.html. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  --font-round: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #eef2f9;
+  --ink: #0d1220;
+  --mute: #566078;
+  --o1: #86c8ff;
+  --o2: #ffc29e;
+  --o3: #9ef2dc;
+  --panel: rgba(255, 255, 255, 0.62);
+  --panel2: rgba(255, 255, 255, 0.82);
+  --rim: rgba(255, 255, 255, 0.95);
+  --hi: #fff;
+  --shadow: 0 8px 30px rgba(25, 45, 100, 0.13);
+  --blue: #1a6cff;
+  --red: #ff3b30;
+  --amber: #ff9f0a;
+  --sat: blur(20px) saturate(190%);
+  --st: env(safe-area-inset-top, 0px);
+  --sb: env(safe-area-inset-bottom, 0px);
+  --kb: 0px;
+  --fh: 70px;
+  /* Springs, sampled into linear(): settle without wobble, and a small overshoot for things that arrive. */
+  --spring: linear(0, 0.026, 0.091, 0.179, 0.276, 0.376, 0.473, 0.562, 0.642, 0.713, 0.773, 0.824, 0.866, 0.901, 0.928, 0.95, 0.967, 0.979, 0.989, 0.995, 1, 1.003, 1.005, 1.006, 1.006, 1.006, 1.006, 1.005, 1.005, 1.004, 1.003, 1.003, 1);
+  --bounce: linear(0, 0.027, 0.097, 0.196, 0.31, 0.43, 0.548, 0.658, 0.757, 0.843, 0.914, 0.971, 1.015, 1.046, 1.067, 1.079, 1.083, 1.082, 1.078, 1.07, 1.061, 1.051, 1.041, 1.031, 1.023, 1.015, 1.009, 1.004, 1, 0.997, 0.995, 0.994, 1);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #05070c;
+  --ink: #f3f5fb;
+  --mute: #9aa3b8;
+  --o1: #1b4fb8;
+  --o2: #8f3a22;
+  --o3: #0f6656;
+  --panel: rgba(30, 34, 48, 0.6);
+  --panel2: rgba(38, 43, 60, 0.84);
+  --rim: rgba(255, 255, 255, 0.13);
+  --hi: rgba(255, 255, 255, 0.22);
+  --shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+}
+@supports not (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: cubic-bezier(0.2, 0.9, 0.25, 1.02);
+    --bounce: cubic-bezier(0.3, 1.35, 0.5, 1);
+  }
+}
+
+* {
+  min-width: 0;
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.4;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+::selection {
+  background: rgba(26, 108, 255, 0.3);
+}
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+/* Fields are 16px or more so iOS never zooms into them. */
+input,
+textarea {
+  font-family: inherit;
+  font-size: max(16px, 1em);
+}
+
+/* The page behind everything: soft colour fields painted with radial gradients, which the
+   glass can picture (it cannot see CSS filters). */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60vmax 60vmax at 8% 4%, color-mix(in srgb, var(--o1) 90%, transparent), transparent 70%),
+    radial-gradient(46vmax 46vmax at 104% 56%, color-mix(in srgb, var(--o2) 80%, transparent), transparent 70%),
+    radial-gradient(52vmax 52vmax at 30% 112%, color-mix(in srgb, var(--o3) 85%, transparent), transparent 70%),
+    var(--bg);
+}
+
+/* A plain frosted surface: the composer, the mini title, the timer. Glass is kept for controls. */
+.panel {
+  background: var(--panel);
+  -webkit-backdrop-filter: var(--sat);
+  backdrop-filter: var(--sat);
+  border: 1px solid var(--rim);
+  box-shadow: inset 0 1px 0 var(--hi), var(--shadow);
+}
+
+/* Content fades under the top controls as it scrolls. */
+.edge {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 15;
+  height: calc(84px + var(--st));
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(#000 45%, transparent);
+  mask-image: linear-gradient(#000 45%, transparent);
+}
+
+#scroller {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(76px + var(--st)) 0 calc(var(--fh) + 36px + max(var(--sb), var(--kb)));
+}
+.wrap {
+  max-width: 740px;
+  margin: 0 auto;
+  padding: 0 14px;
+}
+.hero {
+  padding: 10px 6px 18px;
+}
+#title {
+  display: block;
+  width: 100%;
+  font: 800 34px/1.1 var(--font-round);
+  letter-spacing: -0.01em;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  border-radius: 10px;
+  outline: none;
+}
+#title::placeholder {
+  color: var(--mute);
+  opacity: 0.7;
+}
+.stats {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--mute);
+}
+
+/* Top controls: separate pieces of glass, 8px apart or more. */
+.topbar {
+  position: fixed;
+  z-index: 20;
+  top: calc(10px + var(--st));
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  max-width: 760px;
+  margin: 0 auto;
+  pointer-events: none;
+}
+.topbar > * {
+  pointer-events: auto;
+}
+.mini {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.96);
+  transition: opacity 0.25s, transform 0.4s var(--spring);
+  pointer-events: none;
+}
+.mini.on {
+  opacity: 1;
+  transform: none;
+}
+.mini span {
+  max-width: 100%;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- bubbles ---------- */
+#list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+#list svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+#list > li {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.b {
+  --r1: 22px;
+  --r2: 22px;
+  max-width: min(82%, 580px);
+  padding: 9px 15px 10px;
+  border-radius: 22px var(--r1) var(--r2) 22px;
+  color: #fff;
+  cursor: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: none;
+  background: linear-gradient(180deg, #3d86ff, #1463f3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.33), 0 1px 2px rgba(10, 60, 180, 0.2);
+  transition: transform 0.45s var(--spring), box-shadow 0.3s, opacity 0.2s, border-radius 0.2s;
+  will-change: transform;
+}
+li:not(.gs) .b {
+  --r1: 7px;
+}
+li:not(.ge) .b {
+  --r2: 7px;
+}
+li.ge + li:not(.h) {
+  margin-top: 7px;
+}
+.txt {
+  outline: none;
+  display: inline;
+}
+.txt:empty::before {
+  content: 'Type…';
+  opacity: 0.6;
+}
+li.pressing .b {
+  transform: scale(0.965);
+  transition: transform 0.3s cubic-bezier(0.3, 0, 0.6, 1);
+}
+li.lifted,
+li.held {
+  z-index: 25;
+}
+li.lifted .b,
+li.held .b {
+  transform: scale(1.045);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 22px 44px rgba(10, 40, 120, 0.32);
+}
+li.dragging {
+  transition: none !important;
+  z-index: 40;
+}
+li.dragging.merging .b {
+  transform: scale(0.86);
+  opacity: 0.85;
+}
+li.shift {
+  transition: transform 0.38s var(--spring);
+}
+li.target .b {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--blue), 0 10px 30px rgba(26, 108, 255, 0.35);
+}
+li.target::after {
+  content: 'Drop to join';
+  position: absolute;
+  right: 8px;
+  top: -26px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue);
+  background: var(--panel2);
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+li.editing .b {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px rgba(26, 108, 255, 0.55), 0 8px 24px rgba(10, 60, 180, 0.25);
+  caret-color: #fff;
+}
+li.editing {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+li.new .b {
+  animation: pop 0.55s var(--bounce);
+}
+li.joined .b {
+  animation: joined 0.6s var(--bounce);
+}
+@keyframes pop {
+  from {
+    transform: translateY(30px) scale(0.7);
+    opacity: 0;
+  }
+}
+@keyframes joined {
+  40% {
+    transform: scale(1.07);
+  }
+}
+/* Parked ideas: kept, but outside the speech and its time. */
+li.p .b {
+  background: var(--panel2);
+  color: var(--mute);
+  border: 1.5px dashed rgba(90, 100, 130, 0.45);
+  box-shadow: none;
+  caret-color: var(--ink);
+}
+li.p .b::after {
+  content: ' · parked';
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--amber);
+}
+/* Swipe actions */
+.sw {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  opacity: 0;
+  scale: 0.5;
+  transition: opacity 0.15s, scale 0.35s var(--bounce);
+}
+#list .sw svg {
+  width: 20px;
+  height: 20px;
+}
+.sw.l {
+  right: 4px;
+  background: var(--red);
+}
+.sw.r {
+  left: 4px;
+  background: var(--amber);
+}
+li.swl .sw.l,
+li.swr .sw.r {
+  opacity: 0.5;
+}
+li.arm .sw {
+  scale: 1.1;
+}
+li.arm.swl .sw.l,
+li.arm.swr .sw.r {
+  opacity: 1;
+}
+li.swiping .b {
+  transition: none;
+}
+li.gone {
+  transition: opacity 0.2s;
+  opacity: 0;
+}
+/* Section headings: frosted capsules in the middle. */
+#list > li.h {
+  justify-content: center;
+  margin: 18px 0 8px;
+}
+li.h .b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  color: var(--ink);
+  font: 700 16px/1.25 var(--font-round);
+  padding: 5px 16px 5px 5px;
+  border-radius: 999px;
+  background: var(--panel2);
+  -webkit-backdrop-filter: var(--sat);
+  backdrop-filter: var(--sat);
+  border: 1px solid var(--rim);
+  box-shadow: inset 0 1px 0 var(--hi), 0 4px 16px rgba(0, 0, 0, 0.08);
+  caret-color: var(--blue);
+}
+li.h .b small {
+  font: 500 13px var(--font-sans);
+  color: var(--mute);
+  white-space: nowrap;
+}
+.chev {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  background: rgba(127, 127, 127, 0.15);
+}
+#list .chev svg {
+  width: 16px;
+  height: 16px;
+  transition: rotate 0.4s var(--spring);
+}
+li.c .chev svg {
+  rotate: -90deg;
+}
+li.c .b {
+  box-shadow: inset 0 1px 0 var(--hi), 0 5px 0 -1px var(--panel2), 0 10px 0 -3px var(--panel), 0 12px 22px rgba(0, 0, 0, 0.1);
+}
+li.compact .b {
+  max-height: 120px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 78%, transparent);
+  mask-image: linear-gradient(#000 78%, transparent);
+}
+#list .hint {
+  margin: 0 auto 14px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--mute);
+  padding: 8px 16px;
+  max-width: 46ch;
+}
+#list .empty {
+  margin: 12vh auto 0;
+  text-align: center;
+  max-width: 32ch;
+  padding: 24px;
+}
+#list .empty b {
+  display: block;
+  font: 800 24px/1.15 var(--font-round);
+  margin-bottom: 8px;
+}
+#list .empty span {
+  color: var(--mute);
+  font-size: 16px;
+}
+
+/* ---------- composer ---------- */
+#composer {
+  position: fixed;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  bottom: calc(10px + max(var(--sb), var(--kb)));
+  max-width: 740px;
+  margin: 0 auto;
+  width: calc(100% - 20px);
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 5px;
+  border-radius: 28px;
+  transition: bottom 0.25s var(--spring);
+}
+#msg {
+  flex: 1;
+  display: block;
+  resize: none;
+  font-size: 17px;
+  line-height: 1.35;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--rim);
+  border-radius: 20px;
+  padding: 9px 14px;
+  min-height: 40px;
+  max-height: 36dvh;
+  outline: none;
+}
+[data-theme='dark'] #msg {
+  background: rgba(0, 0, 0, 0.28);
+}
+#msg:focus-visible {
+  border-color: rgba(26, 108, 255, 0.55);
+}
+#msg::placeholder {
+  color: var(--mute);
+}
+#composer > button {
+  flex: none;
+}
+#composer > button:disabled {
+  opacity: 0.35;
+}
+
+/* ---------- reading ---------- */
+.readview {
+  background: var(--bg);
+  animation: rise 0.5s var(--spring);
+}
+@keyframes rise {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+.actionbar {
+  animation: grow 0.45s var(--bounce);
+  transform-origin: 50% 100%;
+}
+@keyframes grow {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0s !important;
+  }
+}
+@media (max-width: 480px) {
+  .b {
+    max-width: 86%;
+  }
+  #title {
+    font-size: 30px;
+  }
+}
+
+/* While a bubble is held, the rest step back so it and its actions stand out. */
+#list > li:not(.held) {
+  transition: opacity 0.25s;
+}
+#list:has(li.held) > li:not(.held) {
+  opacity: 0.4;
+}

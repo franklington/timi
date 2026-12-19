@@ -1,0 +1,176 @@
+// Timi's data: every speech lives in this browser's localStorage and nowhere else.
+// The format is the same as the first prototype's, so its backups restore here.
+
+export type Block = { id: string; text: string; h?: boolean; c?: boolean; p?: boolean }
+export type Doc = { id: string; title: string; updated: number; blocks: Block[]; sample?: boolean }
+type State = { docs: Doc[]; cur: string }
+
+const KEY = 'speechblocks.v1'
+export const WPM = 130
+
+export const uid = () => Math.random().toString(36).slice(2, 10)
+export const words = (s: string) => (s.match(/\S+/g) || []).length
+export const spoken = (b: Block) => !b.h && !b.p
+export const dur = (w: number) => {
+  const s = Math.round((w / WPM) * 60)
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`
+}
+export const splitSentences = (t: string) =>
+  t
+    .split(/\n+/)
+    .flatMap((p) => p.match(/[^.!?…]+(?:[.!?…]+["'”’)\]]*|$)\s*/g) || [p])
+    .map((s) => s.trim())
+    .filter(Boolean)
+
+const sample = (): Doc => ({
+  id: uid(),
+  title: 'Wedding toast',
+  updated: Date.now(),
+  sample: true,
+  blocks: [
+    { id: uid(), h: true, text: 'Opening' },
+    { id: uid(), text: 'Good evening everyone. For those who don’t know me, I’m the one who introduced these two.' },
+    { id: uid(), text: 'Story: the camping trip where the tent collapsed and she just laughed and slept in the car.' },
+    { id: uid(), h: true, text: 'Middle' },
+    { id: uid(), text: 'What I admire most is how they make each other braver.' },
+    { id: uid(), text: 'Thank the parents for hosting. Mention the garden. Keep it short.' },
+    { id: uid(), text: 'Maybe: the karaoke night?', p: true },
+    { id: uid(), h: true, text: 'Close' },
+    { id: uid(), text: 'Please raise your glasses — to a lifetime of collapsed tents and laughing anyway.' },
+  ],
+})
+
+function load(): State {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null')
+    if (s && Array.isArray(s.docs) && s.docs.length) return s
+  } catch {}
+  const d = sample()
+  return { docs: [d], cur: d.id }
+}
+
+let S: State = load()
+let undoStack: string[] = []
+let version = 0
+const listeners = new Set<() => void>()
+
+const persist = () => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(S))
+  } catch {}
+}
+
+export const store = {
+  get state() {
+    return S
+  },
+  doc(): Doc {
+    return S.docs.find((d) => d.id === S.cur) || S.docs[0]
+  },
+  idx(id: string) {
+    return store.doc().blocks.findIndex((b) => b.id === id)
+  },
+  blk(id: string): Block | undefined {
+    return store.doc().blocks[store.idx(id)]
+  },
+  /** Mark the current speech changed, write it, tell the UI. */
+  save() {
+    const d = store.doc()
+    d.updated = Date.now()
+    delete d.sample
+    persist()
+    store.emit()
+  },
+  persist() {
+    persist()
+    store.emit()
+  },
+  snap() {
+    undoStack.push(JSON.stringify(S))
+    if (undoStack.length > 120) undoStack.shift()
+  },
+  dropSnap() {
+    undoStack.pop()
+  },
+  undo(): boolean {
+    const p = undoStack.pop()
+    if (!p) return false
+    S = JSON.parse(p)
+    persist()
+    store.emit()
+    return true
+  },
+  setCurrent(id: string) {
+    S.cur = id
+    persist()
+    store.emit()
+  },
+  newDoc() {
+    store.snap()
+    const d: Doc = { id: uid(), title: '', blocks: [], updated: Date.now() }
+    S.docs.push(d)
+    S.cur = d.id
+    persist()
+    store.emit()
+  },
+  deleteDoc(id: string) {
+    store.snap()
+    S.docs = S.docs.filter((d) => d.id !== id)
+    if (!S.docs.length) S.docs.push({ id: uid(), title: '', blocks: [], updated: Date.now() })
+    if (!S.docs.some((d) => d.id === S.cur)) S.cur = S.docs[0].id
+    persist()
+    store.emit()
+  },
+  backup() {
+    return JSON.stringify({ speechblocks: 1, docs: S.docs })
+  },
+  /** Adds the speeches of a backup; returns how many, or -1 when the text is not a backup. */
+  restore(text: string): number {
+    let data: any
+    try {
+      data = JSON.parse(text)
+    } catch {
+      return -1
+    }
+    if (!data || !Array.isArray(data.docs)) return -1
+    store.snap()
+    let n = 0
+    for (const d of data.docs) {
+      if (!d || !Array.isArray(d.blocks)) continue
+      S.docs.push({
+        id: uid(),
+        title: String(d.title || 'Restored speech'),
+        updated: Number(d.updated) || Date.now(),
+        blocks: d.blocks.map((b: any) => ({ id: uid(), text: String(b?.text ?? ''), ...(b?.h ? { h: true } : {}), ...(b?.c ? { c: true } : {}), ...(b?.p ? { p: true } : {}) })),
+      })
+      n++
+    }
+    if (n) S.cur = S.docs[S.docs.length - 1].id
+    persist()
+    store.emit()
+    return n
+  },
+  stats(d: Doc = store.doc()) {
+    const sp = d.blocks.filter(spoken)
+    const w = sp.reduce((a, b) => a + words(b.text), 0)
+    return { blocks: sp.length, words: w, parked: d.blocks.filter((b) => b.p).length, time: dur(w) }
+  },
+  emit() {
+    version++
+    listeners.forEach((l) => l())
+  },
+  subscribe(l: () => void) {
+    listeners.add(l)
+    return () => listeners.delete(l)
+  },
+  version: () => version,
+}
+
+// Another tab of Timi changed the speeches: take them over.
+addEventListener('storage', (e) => {
+  if (e.key !== KEY || !e.newValue) return
+  try {
+    S = JSON.parse(e.newValue)
+    store.emit()
+  } catch {}
+})
