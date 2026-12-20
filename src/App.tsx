@@ -3,6 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import {
   Add01Icon,
   ArrowUp02Icon,
+  ArrowUp01Icon,
   BookOpen01Icon,
   Cancel01Icon,
   Copy01Icon,
@@ -323,7 +324,7 @@ const GESTURES: [string, string][] = de
       ['Return', 'Eine neue Zeile. Zweimal Return teilt das Fragment dort.'],
       ['Pause', 'In einem leeren Fragment ist jedes Return eine Sekunde Pause.'],
       ['Schrägstriche', 'Pausenzeichen wie im Redemanuskript: / ein Atemzug (½ s), // eine Pause (2 s), /// eine lange (3 s). Mit Leerzeichen davor und danach.'],
-      ['[Regie]', 'Eckige Klammern sind Notizen für dich, nicht fürs Publikum: [lächeln], [Glas heben]. Sie zählen nicht mit. Die Masken-Taste neben H setzt sie ein.'],
+      ['[Regie]', 'Eckige Klammern sind Notizen für dich, nicht fürs Publikum: [lächeln], [Glas heben]. Sie zählen nicht mit. Der Pfeil links im Eingabefeld setzt sie ein (Regie).'],
       ['Löschtaste', 'Ganz am Anfang: mit dem Fragment darüber verbinden.'],
       ['Halten', 'Halten und loslassen: darüber erscheinen Aktionen.'],
       ['Halten und ziehen', 'Verschieben. Die anderen machen Platz.'],
@@ -339,7 +340,7 @@ const GESTURES: [string, string][] = de
       ['Return', 'A new line. Return twice splits the fragment there.'],
       ['Pause', 'In an empty fragment, each Return is a second of pause.'],
       ['Slashes', 'Pause marks, as in a speech script: / a breath (½ s), // a pause (2 s), /// a long one (3 s). With a space on each side.'],
-      ['[Directions]', 'Square brackets are notes to yourself, not words to say: [smile], [raise glass]. They don’t count towards the time. The masks button next to H puts them in.'],
+      ['[Directions]', 'Square brackets are notes to yourself, not words to say: [smile], [raise glass]. They don’t count towards the time. The chevron left of the field puts them in (Direction).'],
       ['Backspace', 'At the very start: join it to the one above.'],
       ['Hold', 'Hold, then let go: its actions appear above it.'],
       ['Hold and drag', 'Move it. The others make room.'],
@@ -1066,6 +1067,14 @@ export default function App() {
   }
   const [msg, setMsg] = useState(() => sessionStorage.getItem('timi.draft') ?? '')
   const [heading, setHeading] = useState(false)
+  // The composer's extras (heading, direction) stay behind a chevron until asked for.
+  const [tools, setTools] = useState(false)
+  useEffect(() => {
+    if (!tools) return
+    const away = (e: PointerEvent) => !(e.target as HTMLElement).closest('#composer') && setTools(false)
+    addEventListener('pointerdown', away)
+    return () => removeEventListener('pointerdown', away)
+  }, [tools])
   /** The fragment being rewritten in the message field (swiped to the right), or null. */
   const [composing, setComposing] = useState<string | null>(null)
   const composingRef = useRef<string | null>(null)
@@ -1376,11 +1385,25 @@ export default function App() {
             </button>
           </div>
         )}
-        <button type="button" className="cbtn" aria-label={t('Send as section heading', 'Als Abschnittsüberschrift senden')} aria-pressed={heading} onPointerDown={(e) => e.preventDefault()} onClick={() => setHeading((h) => !h)}>
-          <HugeiconsIcon icon={Heading01Icon} />
-        </button>
-        <button type="button" className="cbtn" aria-label={t('Add a direction, like [smile]', 'Regieanweisung einfügen, etwa [lächeln]')} title={t('Direction', 'Regieanweisung')} disabled={heading && !editor?.E} onPointerDown={(e) => e.preventDefault()} onClick={direct}>
-          <HugeiconsIcon icon={DramaIcon} />
+        {tools && (
+          <div className={`tools ${composing ? 'above' : ''}`} role="group" aria-label={t('More', 'Mehr')}>
+            <button type="button" aria-pressed={heading} onPointerDown={(e) => e.preventDefault()} onClick={() => (setHeading((h) => !h), setTools(false))}>
+              <HugeiconsIcon icon={Heading01Icon} /> {t('Heading', 'Überschrift')}
+            </button>
+            <button type="button" disabled={heading && !editor?.E} onPointerDown={(e) => e.preventDefault()} onClick={() => (direct(), setTools(false))}>
+              <HugeiconsIcon icon={DramaIcon} /> {t('Direction', 'Regie')}
+            </button>
+          </div>
+        )}
+        <button
+          type="button"
+          className={`cbtn more ${tools ? 'open' : ''} ${heading ? 'on' : ''}`}
+          aria-label={heading ? t('Writing a heading; more options', 'Überschrift; weitere Optionen') : t('More: heading, direction', 'Mehr: Überschrift, Regie')}
+          aria-expanded={tools}
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={() => setTools((o) => !o)}
+        >
+          <HugeiconsIcon icon={heading && !tools ? Heading01Icon : ArrowUp01Icon} />
         </button>
         <textarea
           className="msg"

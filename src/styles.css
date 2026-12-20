@@ -2062,3 +2062,70 @@ li.p .b .pm {
 .no-cues .cue-only {
   display: none;
 }
+
+/* The composer's extras: one quiet chevron, and a small tray above it when asked for. */
+.cbtn.more {
+  width: 30px;
+  margin-right: -4px;
+  background: none;
+  color: var(--mute);
+}
+.cbtn.more svg {
+  transition: transform 0.3s var(--bounce);
+}
+.cbtn.more.open svg {
+  transform: rotate(180deg);
+}
+.cbtn.more.on {
+  color: var(--blue);
+}
+.tools {
+  position: absolute;
+  left: 6px;
+  bottom: calc(100% + 8px);
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 99px;
+  background: var(--panel2);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: var(--sat);
+  backdrop-filter: var(--sat);
+  transform-origin: 20px 100%;
+  animation: tools-in 0.32s var(--bounce);
+}
+.tools.above {
+  bottom: calc(100% + 56px);
+}
+@keyframes tools-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.85);
+  }
+}
+.tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px 0 10px;
+  border-radius: 99px;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+  background: rgb(0 0 0 / 0.05);
+}
+[data-theme='dark'] .tools button {
+  background: rgb(255 255 255 / 0.1);
+}
+.tools button svg {
+  width: 18px;
+  height: 18px;
+}
+.tools button[aria-pressed='true'] {
+  background: var(--blue);
+  color: #fff;
+}
+.tools button:disabled {
+  opacity: 0.4;
+}
