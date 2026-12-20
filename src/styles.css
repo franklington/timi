@@ -1440,3 +1440,452 @@ li.found .b {
     opacity: 0;
   }
 }
+
+/* ---------- Welcome: three pages, each with a live demo made of bubbles ---------- */
+.intro {
+  --intro-bg: radial-gradient(120% 90% at 20% 8%, #cfe6ff 0%, #eef2f9 55%, #ffe3d2 100%);
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: var(--intro-bg);
+  color: var(--ink);
+  transition:
+    opacity 0.5s ease,
+    transform 0.5s var(--spring);
+}
+[data-theme='dark'] .intro {
+  --intro-bg: radial-gradient(120% 90% at 20% 8%, #16233d 0%, #07090f 60%, #1a1220 100%);
+}
+.intro.leaving {
+  opacity: 0;
+  transform: scale(1.04);
+  pointer-events: none;
+}
+html.splashing .intro * {
+  animation-play-state: paused !important;
+}
+.intro-top {
+  display: flex;
+  justify-content: space-between;
+  padding: calc(var(--st) + 12px) 16px 0;
+}
+.intro-top button {
+  padding: 8px 14px;
+  border-radius: 99px;
+  font-size: 15px;
+  color: var(--mute);
+}
+.intro-lang {
+  background: rgb(255 255 255 / 0.45);
+}
+[data-theme='dark'] .intro-lang {
+  background: rgb(255 255 255 / 0.08);
+}
+.intro-skip {
+  margin-left: auto;
+}
+.intro-track {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.intro-track::-webkit-scrollbar {
+  display: none;
+}
+.intro-page {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 28px;
+  text-align: center;
+}
+.intro-page h2 {
+  margin: 34px 0 10px;
+  font: 800 clamp(26px, 7vw, 34px) / 1.12 var(--font-round);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.intro-page p {
+  margin: 0;
+  max-width: 31ch;
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--mute);
+  text-wrap: pretty;
+}
+.intro-page.on > * {
+  animation: intro-in 0.8s var(--spring) both;
+}
+.intro-page.on > h2 {
+  animation-delay: 0.08s;
+}
+.intro-page.on > p {
+  animation-delay: 0.16s;
+}
+@keyframes intro-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+.intro-foot {
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+  padding: 10px 24px calc(var(--sb) + 26px);
+}
+.dots {
+  display: flex;
+  gap: 8px;
+}
+.dots button {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: currentColor;
+  opacity: 0.2;
+  transition:
+    width 0.4s var(--spring),
+    opacity 0.3s;
+}
+.dots button.on {
+  width: 22px;
+  opacity: 0.7;
+}
+.intro-go {
+  width: min(100%, 340px);
+  height: 54px;
+  border-radius: 27px;
+  font: 600 17px var(--font-sans);
+  color: var(--ink);
+  background: rgb(255 255 255 / 0.65);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.8),
+    var(--shadow);
+  transition:
+    background 0.3s,
+    color 0.3s,
+    transform 0.2s;
+}
+[data-theme='dark'] .intro-go {
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+.intro-go.final,
+[data-theme='dark'] .intro-go.final {
+  color: #fff;
+  background: linear-gradient(#3d86ff, #1463f3);
+  box-shadow: 0 10px 28px rgb(20 99 243 / 0.35);
+}
+.intro-go:active {
+  transform: scale(0.97);
+}
+
+/* The demos */
+.demo {
+  position: relative;
+  width: min(320px, 84vw);
+  height: 220px;
+  flex: none;
+}
+.demo .bub {
+  max-width: 82%;
+  padding: 9px 14px;
+  border-radius: 19px 19px 6px 19px;
+  background: linear-gradient(#3d86ff, #1463f3);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.3;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 6px 16px rgb(20 99 243 / 0.22);
+}
+
+/* 1 · Write: bubbles are sent one after another */
+.demo.write {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-bottom: 60px;
+}
+.intro-page.on .demo.write .bub {
+  animation: send 6.5s var(--bounce) infinite;
+  animation-delay: calc(var(--i) * 1.1s + 0.4s);
+}
+.demo.write .bub {
+  opacity: 0;
+  transform-origin: 100% 100%;
+}
+@keyframes send {
+  0% {
+    opacity: 0;
+    transform: translateY(44px) scale(0.6);
+  }
+  8%,
+  78% {
+    opacity: 1;
+    transform: none;
+  }
+  88%,
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.demo .field {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44px;
+  border-radius: 22px;
+  background: rgb(255 255 255 / 0.6);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.9);
+}
+[data-theme='dark'] .demo .field {
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+.demo .caret {
+  position: absolute;
+  left: 18px;
+  top: 12px;
+  width: 2px;
+  height: 20px;
+  border-radius: 1px;
+  background: var(--blue);
+  animation: blink 1.1s steps(1) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+.demo .go {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(#3d86ff, #1463f3);
+}
+
+/* 2 · Shape: the last bubble is lifted to the top, the others make room */
+.demo.shape .bub {
+  position: absolute;
+  right: 0;
+  top: 30px;
+}
+.demo.shape .a {
+  --y: 0px;
+}
+.demo.shape .b {
+  --y: 54px;
+}
+.demo.shape .c {
+  --y: 108px;
+}
+.demo.shape .bub {
+  transform: translateY(var(--y));
+}
+.intro-page.on .demo.shape .a,
+.intro-page.on .demo.shape .b {
+  animation: make-room 5.5s var(--spring) infinite;
+}
+.intro-page.on .demo.shape .c {
+  animation: lift 5.5s var(--spring) infinite;
+  z-index: 1;
+}
+@keyframes make-room {
+  0%,
+  30% {
+    transform: translateY(var(--y));
+  }
+  48%,
+  82% {
+    transform: translateY(calc(var(--y) + 54px));
+    opacity: 1;
+  }
+  90% {
+    opacity: 0;
+    transform: translateY(calc(var(--y) + 54px));
+  }
+  91% {
+    opacity: 0;
+    transform: translateY(var(--y));
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(var(--y));
+  }
+}
+@keyframes lift {
+  0%,
+  14% {
+    transform: translateY(var(--y));
+  }
+  24% {
+    transform: translateY(var(--y)) scale(1.06);
+    box-shadow: 0 18px 34px rgb(20 60 160 / 0.35);
+  }
+  52% {
+    transform: translateY(0) scale(1.06);
+    box-shadow: 0 18px 34px rgb(20 60 160 / 0.35);
+  }
+  62%,
+  82% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  90% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  91% {
+    opacity: 0;
+    transform: translateY(var(--y));
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(var(--y));
+  }
+}
+.demo .finger {
+  position: absolute;
+  right: 46px;
+  top: 142px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.55);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.06),
+    0 4px 12px rgb(0 0 0 / 0.12);
+  opacity: 0;
+  z-index: 2;
+}
+.intro-page.on .demo .finger {
+  animation: finger 5.5s var(--spring) infinite;
+}
+@keyframes finger {
+  0%,
+  8% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+  14% {
+    opacity: 1;
+    transform: none;
+  }
+  24% {
+    opacity: 1;
+    transform: scale(0.85);
+  }
+  52% {
+    opacity: 1;
+    transform: translateY(-108px) scale(0.85);
+  }
+  60%,
+  100% {
+    opacity: 0;
+    transform: translateY(-108px) scale(1.3);
+  }
+}
+
+/* 3 · Private: a sealed bubble travels between your own devices */
+.demo.private-demo .dev {
+  position: absolute;
+  bottom: 50px;
+  border: 2.5px solid currentColor;
+  opacity: 0.35;
+}
+.demo .phone {
+  left: 22px;
+  width: 52px;
+  height: 96px;
+  border-radius: 13px;
+}
+.demo .laptop {
+  right: 22px;
+  width: 112px;
+  height: 72px;
+  border-radius: 9px 9px 3px 3px;
+  bottom: 62px !important;
+}
+.demo .laptop::after {
+  content: '';
+  position: absolute;
+  left: -16px;
+  right: -16px;
+  bottom: -14px;
+  height: 7px;
+  border-radius: 2px 2px 7px 7px;
+  background: currentColor;
+}
+.demo .trail {
+  position: absolute;
+  left: 86px;
+  right: 146px;
+  bottom: 96px;
+  border-top: 2.5px dotted currentColor;
+  opacity: 0.25;
+}
+.demo .sealed {
+  position: absolute;
+  left: 26px;
+  bottom: 80px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 34px;
+  border-radius: 17px 17px 6px 17px;
+  background: linear-gradient(#3d86ff, #1463f3);
+  color: #fff;
+  box-shadow: 0 6px 16px rgb(20 99 243 / 0.3);
+}
+.demo .sealed svg {
+  width: 18px;
+  height: 18px;
+}
+.intro-page.on .demo .sealed {
+  animation: travel 4.6s var(--spring) infinite;
+}
+@keyframes travel {
+  0%,
+  12% {
+    transform: none;
+  }
+  44%,
+  58% {
+    transform: translateX(calc(min(320px, 84vw) - 126px));
+  }
+  90%,
+  100% {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro *,
+  .intro {
+    animation: none !important;
+    transition: none !important;
+  }
+  .demo.write .bub {
+    opacity: 1;
+  }
+}

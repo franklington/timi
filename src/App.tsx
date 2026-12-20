@@ -35,6 +35,7 @@ import { MOODS, sky, type MoodId } from './sky'
 import { de, guessLang, lang, n, setLang, t } from './i18n'
 import { openSync, SyncDialog, syncLine, useSync } from './SyncPanel'
 import { parsePair, sync } from './sync'
+import { Intro, intro, showIntro } from './Intro'
 
 const UNTITLED = t('Untitled', 'Ohne Titel')
 /** The glass controls: white glass by day, smoky glass on a dark page. */
@@ -120,6 +121,7 @@ function HomeMenu({ onNew, onSample }: { onNew: () => void; onSample: () => void
       </GlassButtonGroup>
       <GlassMenuContent align="end" className="max-h-[80dvh] w-72 overflow-y-auto">
         <GlassMenuItem onSelect={onSample}>{t('Sample piece to try things on', 'Beispieltext zum Ausprobieren')}</GlassMenuItem>
+        <GlassMenuItem onSelect={() => showIntro()}>{t('Welcome to Timi', 'Willkommen bei Timi')}</GlassMenuItem>
         <GlassMenuItem onSelect={() => void helpDialog.open()}>{t('Gestures', 'Gesten')}</GlassMenuItem>
         <GlassMenuItem onSelect={() => openSync()}>{t('Sync devices', 'Geräte abgleichen')}</GlassMenuItem>
         <GlassMenuItem onSelect={() => void backupDialog.open()}>{t('Backup and restore', 'Sichern und wiederherstellen')}</GlassMenuItem>
@@ -886,7 +888,7 @@ function Home({ onOpen, onOpenAt, onNew, active, q, setQ, fieldRef, homeRef, onS
   }, [q])
   // Ready to type the moment Timi opens (a phone brings its keyboard up only after a tap).
   useEffect(() => {
-    if (active) fieldRef.current?.focus({ preventScroll: true })
+    if (active && !intro.showing) fieldRef.current?.focus({ preventScroll: true })
   }, [])
   const start = () => {
     const text = q.trim()
@@ -1253,6 +1255,7 @@ export default function App() {
       {reading && <ReadView onClose={() => setReading(false)} />}
       {timing && <Versions onClose={() => setTiming(false)} />}
       <Dialogs />
+      <Intro onDone={() => view === 'home' && fieldRef.current?.focus({ preventScroll: true })} />
       <GlassToaster side="top" align="center" title="Timi" />
     </>
   )

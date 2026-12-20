@@ -62,6 +62,9 @@ const sample = (): Doc => ({
   blocks: SAMPLE.blocks.map((b) => ({ id: uid(), ...b })),
 })
 
+/** Nothing written on this device before: someone opening Timi for the first time. */
+export const fresh = !localStorage.getItem(KEY)
+
 function load(): State {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null')

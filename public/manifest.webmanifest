@@ -8,7 +8,7 @@
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
   "orientation": "any",
-  "background_color": "#eef2f9",
+  "background_color": "#e4eefb",
   "theme_color": "#eef2f9",
   "categories": ["productivity", "utilities"],
   "icons": [
