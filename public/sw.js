@@ -1,7 +1,8 @@
-// Timi works offline. Pages and files come from the cache at once and are refreshed in the
-// background (stale-while-revalidate), so a new version shows on the next launch.
-// Nothing you write passes through here: speeches stay in this device's local storage.
-const CACHE = 'timi-v1'
+// Timi works offline. The page itself is asked for fresh each time it opens, so a new
+// version shows at once; offline, or on a slow line (over 3 s), the copy kept here is used.
+// The page's files have their version in their names, so they come from the cache at once.
+// Nothing you write passes through here: it stays in this device's local storage.
+const CACHE = 'timi-v2'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg'])))
@@ -19,15 +20,20 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return
   e.respondWith(
     caches.open(CACHE).then(async (c) => {
-      const key = req.mode === 'navigate' ? './index.html' : req
-      const hit = await c.match(key)
-      const net = fetch(req)
-        .then((res) => {
-          if (res.ok) c.put(key, res.clone())
+      if (req.mode === 'navigate') {
+        const kept = c.match('./index.html')
+        const fresh = fetch(req, { cache: 'no-cache' }).then((res) => {
+          if (res.ok) c.put('./index.html', res.clone())
           return res
         })
-        .catch(() => hit)
-      return hit || net
+        const slow = new Promise((ok) => setTimeout(ok, 3000)).then(() => kept)
+        return Promise.race([fresh.catch(() => kept), slow.then((k) => k || fresh)])
+      }
+      const hit = await c.match(req)
+      if (hit) return hit
+      const res = await fetch(req)
+      if (res.ok) c.put(req, res.clone())
+      return res
     }),
   )
 })
