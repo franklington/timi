@@ -322,6 +322,9 @@ function ActionBar({ id, rect, editor }: { id: string; rect: DOMRect; editor: Ed
   const canJoin = !b.h && bl[i + 1] && !bl[i + 1].h
   return (
     <div ref={ref} className="actionbar fixed z-40" style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0, visibility: pos ? 'visible' : 'hidden' }}>
+      {/* A frosted base under the glass: if Safari leaves part of a wide bar's glass undrawn,
+          the bubble behind still doesn't show through it. */}
+      <span className="actionbar-under" aria-hidden="true" />
       <GlassDropdownMenu>
         <GlassButtonGroup aria-label={t('Fragment actions', 'Fragment-Aktionen')} size="lg" className={GLASS}>
           {b.h ? (

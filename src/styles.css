@@ -1320,3 +1320,21 @@ li.found .b {
   font-size: 13px;
   color: var(--mute);
 }
+
+/* Under the action bar's glass: a frosted pill of the same size, in case the glass is not drawn
+   all the way across. It comes up as the bar finishes growing in, so it never shows on its own. */
+.actionbar-under {
+  position: absolute;
+  inset: 1px;
+  border-radius: 999px;
+  background: var(--panel2);
+  -webkit-backdrop-filter: var(--sat);
+  backdrop-filter: var(--sat);
+  pointer-events: none;
+  animation: under-in 0.2s 0.18s both;
+}
+@keyframes under-in {
+  from {
+    opacity: 0;
+  }
+}
