@@ -100,3 +100,55 @@ export function marks(text: string, ts: string[], window = 160): [string, boolea
   if (to < text.length) out.push(['…', false])
   return out
 }
+
+// Words too common to say what a text is about (English and German).
+const STOP = new Set(
+  `the and for are but not you your with this that have from they will would there their what about which when make like just know into than then them these some could other more also only over very after most such here even well were been being does doing because through while where those your yours ours our who whom she her his him its it's i'm i've don't can't
+der die das und ist nicht ein eine einen einem einer eines ich du er sie es wir ihr mit auf für von den dem des sich auch noch nur wie aber oder wenn dann als bei aus nach so zu im in am an um was wer wo hat haben sind war waren wird werden kann mehr sehr schon hier dort diese dieser dieses jetzt immer`.split(/\s+/),
+)
+
+const wordsOf = (text: string) => fold(text).match(/[\p{L}\p{N}]{3,}/gu)?.filter((w) => !STOP.has(w)) ?? []
+
+/**
+ * Fragments from your other pieces that fit the piece you're writing: they share its rarer
+ * words (a word found in few fragments counts for more). With nothing related, the most
+ * recent fragments from your other pieces. Returns the hits and the shared words, to mark.
+ */
+export function related(docId: string, limit = 6): { hits: Hit[]; words: string[]; recent: boolean } {
+  const docs = store.state.docs.filter((d) => d.blocks.length)
+  const here = docs.find((d) => d.id === docId)
+  const others = docs.filter((d) => d.id !== docId)
+  const pool = others.flatMap((doc) => doc.blocks.filter((b) => !b.h).map((block) => ({ doc, block, words: new Set(wordsOf(block.text)) })))
+  if (!pool.length) return { hits: [], words: [], recent: false }
+  // How many fragments each word appears in, to weigh rare words up.
+  const df = new Map<string, number>()
+  for (const f of pool) for (const w of f.words) df.set(w, (df.get(w) ?? 0) + 1)
+  // The piece's own words; the latest fragments count double: they are where you are.
+  const mine = new Map<string, number>()
+  here?.blocks.forEach((b, i, all) => {
+    const weight = i >= all.length - 2 ? 2 : 1
+    for (const w of wordsOf(b.text)) mine.set(w, Math.max(mine.get(w) ?? 0, weight))
+  })
+  const ownTexts = new Set(here?.blocks.map((b) => b.text))
+  const scored = pool
+    .filter((f) => !ownTexts.has(f.block.text))
+    .map((f) => {
+      let s = 0
+      for (const w of f.words) {
+        const m = mine.get(w)
+        if (m) s += m * Math.log(1 + pool.length / (df.get(w) ?? 1))
+      }
+      return { ...f, score: s }
+    })
+  const hits = scored
+    .filter((f) => f.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+  if (hits.length) {
+    const shared = new Set<string>()
+    for (const h of hits) for (const w of h.words) if (mine.has(w)) shared.add(w)
+    return { hits: hits.map((h) => ({ doc: h.doc, block: h.block, score: h.score })), words: [...shared], recent: false }
+  }
+  const recent = scored.sort((a, b) => b.doc.updated - a.doc.updated).slice(0, limit)
+  return { hits: recent.map((h) => ({ doc: h.doc, block: h.block, score: 0 })), words: [], recent: true }
+}

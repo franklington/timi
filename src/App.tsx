@@ -29,7 +29,7 @@ import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 import { Editor } from './editor'
 import { store, splitSentences, words, dur, spoken, type Block, type Doc } from './store'
 import { versions } from './versions'
-import { fold, marks, search, terms, type Hit } from './search'
+import { marks, related, search, terms, type Hit } from './search'
 import { asText, docx, fileName, saveFile } from './docx'
 import { MOODS, sky, type MoodId } from './sky'
 
@@ -646,62 +646,47 @@ function Results({ q, onOpenAt }: { q: string; onOpenAt: (h: Hit) => void }) {
   )
 }
 
-type Cmd = { id: string; label: string; hint?: string; run: () => void }
-
 /**
- * The / menu: commands, and fragments from every piece, found as you type after the slash.
+ * Type / in the message box to reuse a fragment from any of your pieces. Before you type a
+ * word, it suggests fragments related to the piece you're writing; after the slash, it
+ * searches everything. Choose one and a copy joins your piece.
  * ↑ ↓ to move, Return or Tab to choose, Escape to close.
  */
-function useSlash(msg: string, commands: Cmd[], onFragment: (h: Hit) => void, exclude?: string) {
+function useFinder(msg: string, docId: string, onPick: (h: Hit) => void) {
   const open = msg.startsWith('/')
   const q = open ? msg.slice(1) : ''
   const ts = terms(q)
-  const cmds = open ? commands.filter((c) => !ts.length || ts.every((t) => fold(c.label + ' ' + (c.hint ?? '')).includes(t))) : []
-  const frags = open && ts.length ? search(q, 30).filter((h) => h.block && !(h.doc.id === exclude && !h.earlier)).slice(0, 8) : []
-  const items: ({ kind: 'cmd'; c: Cmd } | { kind: 'frag'; h: Hit })[] = [...cmds.map((c) => ({ kind: 'cmd' as const, c })), ...frags.map((h) => ({ kind: 'frag' as const, h }))]
+  const rel = open && !ts.length ? related(docId) : null
+  const items: Hit[] = !open ? [] : rel ? rel.hits : search(q, 40).filter((h) => h.block && !h.block.h && !(h.doc.id === docId && !h.earlier)).slice(0, 12)
+  const markWith = rel ? rel.words : ts
   const [active, setActive] = useState(0)
   useEffect(() => setActive(0), [q])
-  const pick = (k: number) => {
-    const it = items[k]
-    if (!it) return
-    if (it.kind === 'cmd') it.c.run()
-    else onFragment(it.h)
-  }
   const onKey = (e: React.KeyboardEvent) => {
     if (!open) return false
     if (e.key === 'ArrowDown') setActive((a) => Math.min(items.length - 1, a + 1))
     else if (e.key === 'ArrowUp') setActive((a) => Math.max(0, a - 1))
-    else if ((e.key === 'Enter' || e.key === 'Tab') && items.length && !e.nativeEvent.isComposing) pick(active)
+    else if ((e.key === 'Enter' || e.key === 'Tab') && items.length && !e.nativeEvent.isComposing) onPick(items[active])
     else return false
     e.preventDefault()
     return true
   }
+  const label = rel ? (rel.recent ? 'Recent, from your other pieces' : 'Related to this piece') : 'From your pieces'
   const menu = open ? (
-    <div className="slash" role="listbox" aria-label="Commands and fragments" onPointerDown={(e) => e.preventDefault()}>
-      {cmds.length > 0 && <div className="slash-label">Commands</div>}
-      {items.map((it, k) =>
-        it.kind === 'cmd' ? (
-          <div key={it.c.id} role="option" aria-selected={k === active} className={`slash-item ${k === active ? 'on' : ''}`} onClick={() => pick(k)} onPointerEnter={() => setActive(k)}>
-            <span className="slash-cmd">/{it.c.label}</span>
-            {it.c.hint && <span className="slash-hint">{it.c.hint}</span>}
-          </div>
-        ) : (
-          [
-            k === cmds.length && <div key="fl" className="slash-label">From your pieces</div>,
-          <div key={'f' + k} role="option" aria-selected={k === active} className={`slash-item frag ${k === active ? 'on' : ''}`} onClick={() => pick(k)} onPointerEnter={() => setActive(k)}>
-            <span className="slash-from">
-              {it.h.doc.title || 'Untitled'}
-              {hitKind(it.h) ? ` · ${hitKind(it.h)}` : ''}
-            </span>
-            <span className="slash-text">
-              <Marked text={it.h.block!.text} ts={ts} window={110} />
-            </span>
-          </div>,
-          ]
-        ),
-      )}
-      {!items.length && <div className="slash-none">Nothing for “{q}”</div>}
-      {!ts.length && <div className="slash-tip">Type after the slash to find fragments in all your pieces.</div>}
+    <div className="slash" role="listbox" aria-label="Reuse a fragment" onPointerDown={(e) => e.preventDefault()}>
+      {items.length > 0 && <div className="slash-label">{label}</div>}
+      {items.map((h, k) => (
+        <div key={k} role="option" aria-selected={k === active} className={`slash-item frag ${k === active ? 'on' : ''}`} onClick={() => onPick(h)} onPointerEnter={() => setActive(k)}>
+          <span className="slash-from">
+            {h.doc.title || 'Untitled'}
+            {hitKind(h) ? ` · ${hitKind(h)}` : ''}
+          </span>
+          <span className="slash-text">
+            <Marked text={h.block!.text} ts={markWith} window={110} />
+          </span>
+        </div>
+      ))}
+      {!items.length && <div className="slash-none">{ts.length ? `No fragment contains “${q.trim()}”.` : 'Nothing to reuse yet: your other pieces are empty.'}</div>}
+      <div className="slash-tip">{ts.length ? 'Choose one to add a copy to this piece.' : 'Keep typing after the slash to search all your pieces.'}</div>
     </div>
   ) : null
   return { open, menu, onKey }
@@ -811,17 +796,6 @@ function Home({ onOpen, onOpenAt, onNew, onSample, active, q, setQ }: { onOpen: 
     ta.current?.blur()
     onNew(t)
   }
-  const slash = useSlash(
-    msg,
-    [
-      { id: 'new', label: 'New piece', hint: 'An empty one', run: () => (setMsg(''), onNew()) },
-      { id: 'search', label: 'Search', hint: 'Everything, from the top', run: () => (setQ(msg.slice(1).trim()), setMsg(''), setTimeout(() => searchRef.current?.focus(), 50)) },
-      { id: 'sample', label: 'Sample piece', hint: 'To try things on', run: () => (setMsg(''), onSample()) },
-      { id: 'gestures', label: 'Gestures', run: () => (setMsg(''), void helpDialog.open()) },
-      { id: 'backup', label: 'Backup and restore', run: () => (setMsg(''), void backupDialog.open()) },
-    ],
-    (h) => (setMsg(''), onOpenAt(h)),
-  )
   const searchRef = useRef<HTMLInputElement>(null)
   // On a computer, / or ⌘K jumps to the search.
   useEffect(() => {
@@ -890,7 +864,6 @@ function Home({ onOpen, onOpenAt, onNew, onSample, active, q, setQ }: { onOpen: 
         </div>
       </div>
       <footer className="composer panel">
-        {slash.menu}
         <textarea
           ref={ta}
           className="msg"
@@ -898,18 +871,16 @@ function Home({ onOpen, onOpenAt, onNew, onSample, active, q, setQ }: { onOpen: 
           value={msg}
           aria-label="Start a new piece"
           autoComplete="off"
-          placeholder="Start with a thought, or / for more"
+          placeholder="Start with a thought"
           onChange={(e) => setMsg(e.target.value)}
           onKeyDown={(e) => {
-            if (slash.onKey(e)) return
-            if (e.key === 'Escape' && slash.open) return setMsg('')
             if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer:coarse)').matches && !e.nativeEvent.isComposing) {
               e.preventDefault()
               start()
             }
           }}
         />
-        <button type="button" className="cbtn send" aria-label="Start" disabled={!msg.trim() || slash.open} onPointerDown={(e) => e.preventDefault()} onClick={start}>
+        <button type="button" className="cbtn send" aria-label="Start" disabled={!msg.trim()} onPointerDown={(e) => e.preventDefault()} onClick={start}>
           <HugeiconsIcon icon={ArrowUp02Icon} />
         </button>
       </footer>
@@ -994,24 +965,11 @@ export default function App() {
     editor.added(nb.id, false)
     if (reveal) setTimeout(() => editor.show(nb.id), 300)
   }
-  const slash = useSlash(
-    msg,
-    [
-      { id: 'heading', label: 'Heading', hint: 'Send the next one as a section heading', run: () => (setMsg(''), setHeading(true)) },
-      { id: 'read', label: 'Read', hint: 'And rehearse with a timer', run: () => (setMsg(''), editor?.endEdit(), setReading(true)) },
-      { id: 'versions', label: 'Versions', hint: 'Go back in time', run: () => (setMsg(''), editor?.endEdit(), setTiming(true)) },
-      { id: 'word', label: 'Word', hint: 'Save as a Word file', run: () => (setMsg(''), void exportWord()) },
-      { id: 'copy', label: 'Copy', hint: 'The whole piece as text', run: () => (setMsg(''), void copyText(asText(store.doc()), 'Copied as text')) },
-      { id: 'search', label: 'Search', hint: 'Everything, on the welcome screen', run: () => (setQ(msg.slice(1).trim()), setMsg(''), back()) },
-      { id: 'new', label: 'New piece', run: () => (setMsg(''), startNew()) },
-    ],
-    (h) => {
-      setMsg('')
-      insert({ text: h.block!.text, ...(h.block!.h ? { h: true } : {}) })
-      toast(`Added from “${h.doc.title || 'Untitled'}”`, { action: { label: 'Undo', onAction: undo } })
-    },
-    store.state.cur,
-  )
+  const slash = useFinder(msg, store.state.cur, (h) => {
+    setMsg('')
+    insert({ text: h.block!.text })
+    toast(`Added from “${h.doc.title || 'Untitled'}”`, { action: { label: 'Undo', onAction: undo } })
+  })
   const startNew = (text?: string) => {
     store.newDoc()
     if (text) {
@@ -1122,7 +1080,7 @@ export default function App() {
           value={msg}
           aria-label="New fragment"
           autoComplete="off"
-          placeholder={heading ? 'Section heading' : 'Add a thought, or / for more'}
+          placeholder={heading ? 'Section heading' : 'Add a thought, or / to reuse one'}
           onChange={(e) => setMsg(e.target.value)}
           onFocus={() => editor?.endEdit()}
           onKeyDown={(e) => {

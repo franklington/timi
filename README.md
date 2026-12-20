@@ -4,7 +4,7 @@ Write the way you text yourself, then shape it by moving the bubbles: a speech, 
 
 Each thought you send is a fragment; together they make a piece. Hold a fragment to move it, pause it over another to join them, press Return twice inside one to split it, and swipe to delete or to park an idea for later. Read mode shows the piece as text, with a rehearsal timer, and saves it as a Word file.
 
-**Find anything.** Search on the welcome screen looks through every piece at once: titles, fragments, parked ideas and fragments that only exist in an earlier version. Type `/` in the message box for commands and to pull a fragment from any other piece into the one you're writing.
+**Find anything.** Search on the welcome screen looks through every piece at once: titles, fragments, parked ideas and fragments that only exist in an earlier version. Type `/` in the message box to reuse a fragment: it suggests ones from your other pieces that fit what you're writing, and searches all of them as you keep typing.
 
 **Versions.** Every pause in your editing is kept as a version, so you can go back in time and restore a piece as it was.
 
