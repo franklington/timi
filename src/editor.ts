@@ -17,8 +17,7 @@ export type EditorUI = {
   hold: (id: string, el: HTMLElement) => void
   /** The bubble that was held is let go of, or something else started. */
   release: () => void
-  /** `still`: this toast doesn't move the page itself (something else already ripples it). */
-  toast: (message: string, undoable?: boolean, still?: boolean) => void
+  toast: (message: string, undoable?: boolean) => void
   /** Height of whatever covers the bottom of the list (the composer, the keyboard). */
   bottomInset: () => number
 }
@@ -503,7 +502,6 @@ export class Editor {
         // The page leans in towards the bubble itself and ripples out from it.
         const r = li.querySelector('.b')!.getBoundingClientRect()
         const rippled = gatherPage({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
-        this.ui.toast(b.p ? say('Parked: kept, but left out of the piece', 'Geparkt: bleibt, zählt aber nicht zum Text') : say('Back in the piece', 'Wieder im Text'), true, !!rippled)
         buzz(6)
         const parked = b.p
         setTimeout(() => {
@@ -533,10 +531,7 @@ export class Editor {
       delete b.c
       delete b.p
     }
-    if (a === 'park') {
-      b.p = !b.p
-      this.ui.toast(b.p ? say('Parked: kept, but left out of the piece', 'Geparkt: bleibt, zählt aber nicht zum Text') : say('Back in the piece', 'Wieder im Text'), true)
-    }
+    if (a === 'park') b.p = !b.p
     if (a === 'dup') {
       const c = { ...b, id: uid() }
       delete c.c
