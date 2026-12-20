@@ -40,6 +40,8 @@ import { parsePair, sync } from './sync'
 import { Intro, intro, showIntro } from './Intro'
 
 const UNTITLED = t('Untitled', 'Ohne Titel')
+/** From this width the list of pieces stays at the side. Keep in step with styles.css. */
+const WIDE = '(min-width: 1100px)'
 /** The glass controls: white glass by day, smoky glass on a dark page. */
 const GLASS = 'bg-white text-neutral-900 dark:bg-[#2b3040] dark:text-white'
 /** Quoted the way each language quotes. */
@@ -890,7 +892,7 @@ function invite() {
   return pick[Math.floor(Math.random() * pick.length)]
 }
 
-function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
+function Row({ d, onOpen, cur }: { d: Doc; onOpen: (id: string) => void; cur?: boolean }) {
   const ref = useRef<HTMLLIElement>(null)
   const st = store.stats(d)
   const first = d.blocks.find((b) => !b.h && !b.p && b.text.trim()) ?? d.blocks[0]
@@ -905,7 +907,8 @@ function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
   return (
     <li
       ref={ref}
-      className="row"
+      className={`row ${cur ? 'cur' : ''}`}
+      aria-current={cur ? 'page' : undefined}
       onPointerDown={(e) => (g.current = { x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId })}
       onPointerMove={(e) => {
         const p = g.current
@@ -959,9 +962,10 @@ function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
  * The welcome screen: every piece, newest first, and one field at the bottom. Typing in it
  * searches all of them at once; sending starts a new piece with what you typed.
  */
-function Home({ onOpen, onOpenAt, onNew, active, q, setQ, fieldRef, homeRef, onScroll }: { onScroll: (e: React.UIEvent<HTMLElement>) => void;  onOpen: (id: string) => void; onOpenAt: (h: Hit) => void; onNew: (text?: string) => void; active: boolean; q: string; setQ: (q: string) => void; fieldRef: React.RefObject<HTMLTextAreaElement | null>; homeRef: React.RefObject<HTMLElement | null> }) {
+function Home({ onOpen, onOpenAt, onNew, active, side, q, setQ, fieldRef, homeRef, onScroll }: { side: boolean; onScroll: (e: React.UIEvent<HTMLElement>) => void;  onOpen: (id: string) => void; onOpenAt: (h: Hit) => void; onNew: (text?: string) => void; active: boolean; q: string; setQ: (q: string) => void; fieldRef: React.RefObject<HTMLTextAreaElement | null>; homeRef: React.RefObject<HTMLElement | null> }) {
   useStore()
-  const docs = store.state.docs.filter((d) => d.blocks.length || d.title.trim()).sort((a, b) => b.updated - a.updated)
+  // Beside an open piece, the list shows that piece too, even while it is still empty.
+  const docs = store.state.docs.filter((d) => d.blocks.length || d.title.trim() || (side && d.id === store.state.cur)).sort((a, b) => b.updated - a.updated)
   // A new nudge each time you come back.
   const [hello, setHello] = useState(invite)
   useEffect(() => {
@@ -1007,7 +1011,7 @@ function Home({ onOpen, onOpenAt, onNew, active, q, setQ, fieldRef, homeRef, onS
           ) : (
             <ul className="rows">
               {docs.map((d) => (
-                <Row key={d.id} d={d} onOpen={onOpen} />
+                <Row key={d.id} d={d} onOpen={onOpen} cur={side && d.id === store.state.cur} />
               ))}
             </ul>
           )}
@@ -1080,6 +1084,14 @@ export default function App() {
   const composingRef = useRef<string | null>(null)
   const draftRef = useRef('')
   const [view, setView] = useState<'home' | 'piece'>('home')
+  // On a wide screen the list stays at the side, and a piece is always open beside it.
+  const [wide, setWide] = useState(() => matchMedia(WIDE).matches)
+  useEffect(() => {
+    const m = matchMedia(WIDE)
+    const f = () => setWide(m.matches)
+    m.addEventListener('change', f)
+    return () => m.removeEventListener('change', f)
+  }, [])
   const pieceRef = useRef<HTMLElement>(null)
   const homeRef = useRef<HTMLElement>(null)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
@@ -1103,6 +1115,18 @@ export default function App() {
     field.focus({ preventScroll: true })
   }
   const open = (id: string) => {
+    if (wide) {
+      // Beside the list: switch in place, no slide and no history step.
+      endCompose()
+      editor?.endEdit()
+      editor?.release()
+      store.setCurrent(id)
+      store.prune(true)
+      scrollerRef.current!.scrollTop = 0
+      setView('piece')
+      msgRef.current?.focus({ preventScroll: true })
+      return
+    }
     slide()
     ready(pieceRef.current, msgRef.current)
     store.setCurrent(id)
@@ -1177,6 +1201,13 @@ export default function App() {
     }
     open(store.doc().id)
   }
+  // Wide with no piece open (at the start, after a delete, or on widening): open the newest.
+  useEffect(() => {
+    if (!wide || view !== 'home') return
+    const d = store.state.docs.filter((x) => x.blocks.length || x.title.trim()).sort((a, b) => b.updated - a.updated)[0]
+    if (d && d.id !== store.state.cur) store.setCurrent(d.id)
+    setView('piece')
+  }, [wide, view])
   useEffect(() => {
     const pop = () => goHome()
     addEventListener('popstate', pop)
@@ -1353,7 +1384,7 @@ export default function App() {
 
   return (
     <>
-      <Home active={view === 'home'} onOpen={open} onOpenAt={openAt} onNew={startNew} q={q} setQ={setQ} fieldRef={fieldRef} homeRef={homeRef} onScroll={onScrolled} />
+      <Home active={view === 'home' || wide} side={wide} onOpen={open} onOpenAt={openAt} onNew={startNew} q={q} setQ={setQ} fieldRef={fieldRef} homeRef={homeRef} onScroll={onScrolled} />
       <section ref={pieceRef} className={`screen piece ${view === 'piece' ? '' : 'away'}`} inert={view !== 'piece'} aria-label={d.title || UNTITLED}>
       <SkyLayers />
       <main id="scroller" ref={scrollerRef} onScroll={onScrolled}>
@@ -1435,8 +1466,8 @@ export default function App() {
       {/* One bar for both screens. It never moves: the screens slide underneath it, and its
           buttons cross-fade, so the glass is not redrawn on every frame of the slide. */}
       <div className="edge" aria-hidden="true" />
-      <nav className={`topbar ${view} ${tucked ? 'tucked' : ''}`}>
-        <div className="slot left" inert={view !== 'piece'}>
+      <nav className={`topbar ${wide ? 'piece wide' : view} ${tucked && !wide ? 'tucked' : ''}`}>
+        <div className="slot left" inert={view !== 'piece' || wide}>
           <GlassButtonGroup size="lg" aria-label={t('Back', 'Zurück')} className={GLASS}>
             <GlassButtonGroupItem aria-label={t('All pieces', 'Alle Texte')} onClick={back}>
               <HugeiconsIcon icon={ArrowLeft01Icon} />
@@ -1444,7 +1475,7 @@ export default function App() {
           </GlassButtonGroup>
         </div>
         <div className="right">
-          <div className="slot for-home" inert={view !== 'home'}>
+          <div className="slot for-home" inert={view !== 'home' && !wide}>
             <HomeMenu onNew={() => startNew()} onSample={() => open(store.addSample())} />
           </div>
           <div className="slot for-piece" inert={view !== 'piece'}>

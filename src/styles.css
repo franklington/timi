@@ -2129,3 +2129,93 @@ li.p .b .pm {
 .tools button:disabled {
   opacity: 0.4;
 }
+
+/* ---------- wide screens: the list of pieces stays at the side ---------- */
+/* Keep the width in step with WIDE in App.tsx. Each screen gets a transform, so the fixed
+   parts inside it (scroller, field) are laid out within its own pane. */
+@media (min-width: 1100px) {
+  :root {
+    --side: 340px;
+  }
+  .screen,
+  .screen.away {
+    transition: none;
+    visibility: visible;
+    transform: translateX(0);
+  }
+  .screen.home {
+    right: auto;
+    width: var(--side);
+    border-right: 1px solid var(--rim);
+  }
+  .screen.home::after {
+    display: none;
+  }
+  .screen.piece {
+    left: var(--side);
+    box-shadow: none;
+  }
+  .home .scroll {
+    padding: calc(130px + var(--st)) 0 28px;
+  }
+  .home .wrap {
+    padding: 0 10px;
+  }
+  .screen.home .composer {
+    top: calc(68px + var(--st));
+    bottom: auto;
+  }
+  /* The bar spans the piece; the list's own buttons sit at the top of the list. */
+  .topbar {
+    left: var(--side);
+  }
+  .topbar .slot.left {
+    display: none;
+  }
+  .topbar.wide .for-home {
+    position: fixed;
+    top: calc(10px + var(--st));
+    right: calc(100% - var(--side) + 10px);
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .edge {
+    left: var(--side);
+  }
+
+  /* Compact rows; the open piece is blue, like a sent bubble. */
+  .screen.home .rows {
+    gap: 4px;
+  }
+  .screen.home .row {
+    border-radius: 14px;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .screen.home .row-in {
+    padding: 9px 14px 10px;
+  }
+  .screen.home .row:not(.create) .row-in {
+    background: transparent;
+  }
+  .screen.home .row:not(.create, .cur):hover .row-in {
+    background: color-mix(in srgb, var(--panel2) 70%, transparent);
+  }
+  .screen.home .row-top b {
+    font-size: 15px;
+  }
+  .screen.home .row p {
+    font-size: 14px;
+    -webkit-line-clamp: 1;
+    margin-bottom: 2px;
+  }
+  .screen.home .row.cur .row-in {
+    background: var(--blue);
+    color: #fff;
+  }
+  .screen.home .row.cur p,
+  .screen.home .row.cur time,
+  .screen.home .row.cur small {
+    color: rgb(255 255 255 / 0.8);
+  }
+}

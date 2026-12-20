@@ -219,8 +219,9 @@ export const store = {
     return d.id
   },
   /** Drop pieces that never got a title or a fragment, the way an empty note disappears. */
-  prune() {
-    const keep = S.docs.filter((d) => d.blocks.length || d.title.trim())
+  /** Drops empty pieces; with keepCur, not the open one (the side list switches without leaving it). */
+  prune(keepCur = false) {
+    const keep = S.docs.filter((d) => d.blocks.length || d.title.trim() || (keepCur && d.id === S.cur))
     if (keep.length === S.docs.length) return
     S.docs = keep.length ? keep : [{ id: uid(), title: '', blocks: [], updated: Date.now() }]
     if (!S.docs.some((d) => d.id === S.cur)) S.cur = S.docs[0].id
