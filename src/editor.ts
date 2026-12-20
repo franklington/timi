@@ -2,7 +2,8 @@
 // swipe, shake). Plain DOM on purpose: it runs at 60 fps under a finger and React would only get in
 // the way. The glass around it (action bar, menus, toasts) is React, told through `ui`.
 
-import { store, uid, words, dur, splitSentences, pauseOf, pauseLabel, pauseSecs, splitRuns, markSecs, type Block } from './store'
+import type { Edit as TextEdit } from './format'
+import { store, uid, words, dur, splitSentences, pauseOf, pauseLabel, pauseSecs, rich, isPlain, markSecs, type Block } from './store'
 import { guessLang, t as say } from './i18n'
 import { GATHER, gatherPage } from '@/components/liquid-glass/glass-gather'
 
@@ -296,7 +297,7 @@ export class Editor {
     const el = li.querySelector<HTMLElement>('.txt')!
     store.snap()
     // Plain text while it is written: the marks are drawn again when it is done.
-    if (el.querySelector('.pm, .dir')) el.textContent = store.blk(id)!.text
+    if (el.children.length) el.textContent = store.blk(id)!.text
     this.E = { id, el, orig: store.blk(id)!.text }
     li.classList.add('editing')
     el.contentEditable = PO ? 'plaintext-only' : 'true'
@@ -323,22 +324,36 @@ export class Editor {
     else if (r.top < top) this.scroller.scrollBy({ top: r.top - top, behavior: 'smooth' })
   }
   /**
-   * Puts a [direction] in the fragment being edited: around the selected words, or an empty pair
-   * with the caret inside. Returns false when no fragment is being edited.
+   * A formatting button for the fragment being edited: it gets the text and selection, and
+   * returns them changed. One undo step. Returns false when no fragment is being edited.
    */
-  direct() {
+  format(f: (e: TextEdit) => TextEdit) {
     if (!this.E) return false
     const el = this.E.el
     const s = getSelection()!
     const inside = s.rangeCount && (el.contains(s.anchorNode) || s.anchorNode === el)
     if (!inside) this.setCaret(el, plain(el).length)
-    const sel = getSelection()!.toString()
-    const at = this.caretOff(el)
-    const before = plain(el).slice(0, at)
-    const pad = before && !/\s$/.test(before) ? ' ' : ''
-    document.execCommand('insertText', false, `${pad}[${sel}]`)
-    if (!sel) this.setCaret(el, at + pad.length + 1)
+    const value = plain(el)
+    const r = getSelection()!.getRangeAt(0)
+    const a = this.caretOff(el)
+    const b = a + plain(r.cloneContents()).length
+    const next = f({ value, a, b })
+    const all = document.createRange()
+    all.selectNodeContents(el)
+    getSelection()!.removeAllRanges()
+    getSelection()!.addRange(all)
+    document.execCommand('insertText', false, next.value)
+    if (el.textContent !== next.value) el.textContent = next.value
+    this.select(el, next.a, next.b)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
     return true
+  }
+  private select(el: HTMLElement, a: number, b: number) {
+    this.setCaret(el, b)
+    const end = getSelection()!.getRangeAt(0)
+    this.setCaret(el, a)
+    const r = getSelection()!.getRangeAt(0)
+    r.setEnd(end.startContainer, end.startOffset)
   }
   endEdit() {
     if (!this.E) return
@@ -1125,28 +1140,25 @@ export class Editor {
   }
 }
 
-/** Puts the text in, with its pause marks (/ // ///) and [directions] drawn as such. */
+/** Puts the text in, drawn: formatting, list bullets, pause marks (/ // ///) and [directions]. */
 function showMarks(el: HTMLElement, text: string) {
-  const runs = splitRuns(text)
-  if (!runs.some(([, n]) => n)) {
+  const segs = rich(text)
+  if (isPlain(segs)) {
     if (el.textContent !== text || el.childElementCount) el.textContent = text
     return
   }
   el.textContent = ''
-  for (const [s, n] of runs) {
-    if (!n) el.append(s)
-    else if (n < 0) {
-      const m = document.createElement('span')
-      m.className = 'dir'
-      m.textContent = s
-      el.append(m)
-    } else {
-      const m = document.createElement('span')
-      m.className = 'pm'
-      m.textContent = s
-      m.title = `${markSecs(n)} s`
-      el.append(m)
+  for (const s of segs) {
+    const cls = [s.k > 0 ? 'pm' : s.k === -1 ? 'dir' : s.k === -2 ? 'bul' : '', s.b ? 'fb' : '', s.i ? 'fi' : '', s.u ? 'fu' : ''].filter(Boolean).join(' ')
+    if (!cls) {
+      el.append(s.t)
+      continue
     }
+    const m = document.createElement('span')
+    m.className = cls
+    m.textContent = s.t
+    if (s.k > 0) m.title = `${markSecs(s.k)} s`
+    el.append(m)
   }
 }
 

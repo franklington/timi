@@ -2219,3 +2219,39 @@ li.p .b .pm {
     color: rgb(255 255 255 / 0.8);
   }
 }
+
+/* Formatting, drawn from the text's own signs (**bold**, *italic*, __underline__, "- " lists). */
+.fb {
+  font-weight: 700;
+}
+.fi {
+  font-style: italic;
+}
+.fu {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  text-decoration-thickness: 1px;
+}
+.b .bul,
+.read-bul {
+  display: inline-block;
+  width: 1.1em;
+  font-weight: 700;
+}
+/* Icon-only tray buttons: B I U, the heading and the list. */
+.tools button.ic {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+  font-size: 17px;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+.tools button.ic.fb {
+  font-weight: 800;
+}
+.tools button.ic.fi {
+  font-weight: 500;
+}
+.tools button.ic.fu {
+  font-weight: 500;
+}

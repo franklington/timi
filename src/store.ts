@@ -56,7 +56,79 @@ export function splitRuns(text: string): [string, number][] {
   if (last < text.length) out.push(...splitMarks(text.slice(last)))
   return out
 }
-export const words = (s: string) => (said(s).match(/\S+/g) || []).filter((w) => !isMark(w)).length
+/** A word has a letter or a digit: list dashes, dashes, marks and stars don't count. */
+export const words = (s: string) => (said(s).match(/\S+/g) || []).filter((w) => /[\p{L}\p{N}]/u.test(w)).length
+
+/**
+ * Formatting, written the way chat apps do: **bold**, *italic* or _italic_, __underline__, and
+ * "- " at the start of a line for a list item. It stays in the text as typed (so it is what you
+ * see while editing, and what text exports keep); it is drawn when the fragment is shown.
+ */
+export type Seg = { t: string; k: number; b?: boolean; i?: boolean; u?: boolean }
+type Fmt = { b?: boolean; i?: boolean; u?: boolean }
+const EMPH = /\*\*(?=\S)([^\n]*?\S)\*\*(?!\*)|__(?=\S)([^\n]*?\S)__(?!_)|(?<![\p{L}\p{N}*\\])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![\p{L}\p{N}*])|(?<![\p{L}\p{N}_])_(?=[^\s_])([^_\n]*?[^\s_])_(?![\p{L}\p{N}_])/u
+const BULLET = /^(\s*)[-*•]\s+/
+function inline(text: string, f: Fmt, out: Seg[]) {
+  let rest = text
+  while (rest) {
+    const m = rest.match(EMPH)
+    if (!m) break
+    if (m.index) for (const [t, k] of splitRuns(rest.slice(0, m.index))) out.push({ t, k, ...f })
+    const [inner, g] = m[1] != null ? [m[1], { b: true }] : m[2] != null ? [m[2], { u: true }] : [m[3] ?? m[4], { i: true }]
+    inline(inner, { ...f, ...g }, out)
+    rest = rest.slice(m.index! + m[0].length)
+  }
+  if (rest) for (const [t, k] of splitRuns(rest)) out.push({ t, k, ...f })
+}
+/** The text as drawn: runs of text (k 0), pause marks (1–3), directions (-1) and bullets (-2). */
+export function rich(text: string): Seg[] {
+  const out: Seg[] = []
+  text.split('\n').forEach((line, n) => {
+    if (n) out.push({ t: '\n', k: 0 })
+    const m = line.match(BULLET)
+    if (m) {
+      if (m[1]) out.push({ t: m[1], k: 0 })
+      out.push({ t: '•', k: -2 })
+      line = line.slice(m[0].length)
+    }
+    inline(line, {}, out)
+  })
+  return out
+}
+export const isPlain = (segs: Seg[]) => segs.every((s) => !s.k && !s.b && !s.i && !s.u)
+/** The text without its formatting signs and directions: for previews. */
+export const flat = (text: string) =>
+  rich(text)
+    .filter((s) => s.k !== -1)
+    .map((s) => (s.k === -2 ? '• ' : s.t))
+    .join('')
+    .replace(/[ \t]+/g, ' ')
+    .trim()
+
+/**
+ * Markdown pasted or typed into the field: "# " lines become section headings, and blank lines
+ * separate fragments. Plain text comes back as one fragment.
+ */
+export function fromMarkdown(text: string): { text: string; h?: boolean }[] {
+  if (!/^#{1,6}\s+\S/m.test(text) && !/\n[ \t]*\n/.test(text)) return [{ text }]
+  const out: { text: string; h?: boolean }[] = []
+  let para: string[] = []
+  const flush = () => {
+    const t = para.join('\n').trim()
+    if (t) out.push({ text: t })
+    para = []
+  }
+  for (const line of text.split('\n')) {
+    const h = line.match(/^#{1,6}\s+(.+?)\s*#*\s*$/)
+    if (h) {
+      flush()
+      out.push({ text: h[1].replace(/\*\*|__/g, ''), h: true })
+    } else if (!line.trim()) flush()
+    else para.push(line)
+  }
+  flush()
+  return out.length ? out : [{ text }]
+}
 export const spoken = (b: Block) => !b.h && !b.p
 /** A fragment of nothing but line breaks is a pause: a second for each break. */
 export const pauseOf = (text: string) => (!text.trim() && text.includes('\n') ? text.split('\n').length - 1 : 0)

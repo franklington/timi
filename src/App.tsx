@@ -12,6 +12,7 @@ import {
   FileExportIcon,
   Heading01Icon,
   DramaIcon,
+  ParagraphBulletsPoint01Icon,
   ArrowLeft01Icon,
   ArrowRight01Icon,
   PencilEdit02Icon,
@@ -29,7 +30,8 @@ import { createConfirm, createDialogController, GlassDialog, GlassDialogClose, G
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 
 import { Editor } from './editor'
-import { store, splitSentences, words, dur, spoken, pauseOf, pauseLabel, pauseSecs, splitRuns, hasDir, said, markSecs, type Block, type Doc } from './store'
+import { wrap, direction, list, type Edit as TextEdit } from './format'
+import { store, splitSentences, words, dur, spoken, pauseOf, pauseLabel, pauseSecs, rich, flat, fromMarkdown, hasDir, markSecs, type Block, type Doc } from './store'
 import { versions } from './versions'
 import { marks, related, search, terms, type Hit } from './search'
 import { asText, docx, fileName, saveFile } from './docx'
@@ -326,6 +328,7 @@ const GESTURES: [string, string][] = de
       ['Return', 'Eine neue Zeile. Zweimal Return teilt das Fragment dort.'],
       ['Pause', 'In einem leeren Fragment ist jedes Return eine Sekunde Pause.'],
       ['Schrägstriche', 'Pausenzeichen wie im Redemanuskript: / ein Atemzug (½ s), // eine Pause (2 s), /// eine lange (3 s). Mit Leerzeichen davor und danach.'],
+      ['Format', '**fett**, *kursiv*, __unterstrichen__ und „- “ für Listen, wie im Chat. Oder über den Pfeil links im Feld. Eingefügtes Markdown mit # Überschriften wird zu Abschnitten und Fragmenten.'],
       ['[Regie]', 'Eckige Klammern sind Notizen für dich, nicht fürs Publikum: [lächeln], [Glas heben]. Sie zählen nicht mit. Der Pfeil links im Eingabefeld setzt sie ein (Regie).'],
       ['Löschtaste', 'Ganz am Anfang: mit dem Fragment darüber verbinden.'],
       ['Halten', 'Halten und loslassen: darüber erscheinen Aktionen.'],
@@ -342,6 +345,7 @@ const GESTURES: [string, string][] = de
       ['Return', 'A new line. Return twice splits the fragment there.'],
       ['Pause', 'In an empty fragment, each Return is a second of pause.'],
       ['Slashes', 'Pause marks, as in a speech script: / a breath (½ s), // a pause (2 s), /// a long one (3 s). With a space on each side.'],
+      ['Formatting', '**bold**, *italic*, __underline__ and “- ” for lists, as in chat apps. Or use the chevron left of the field. Pasted Markdown with # headings becomes sections and fragments.'],
       ['[Directions]', 'Square brackets are notes to yourself, not words to say: [smile], [raise glass]. They don’t count towards the time. The chevron left of the field puts them in (Direction).'],
       ['Backspace', 'At the very start: join it to the one above.'],
       ['Hold', 'Hold, then let go: its actions appear above it.'],
@@ -521,19 +525,16 @@ function ReadView({ onClose }: { onClose: () => void }) {
             </p>
           ) : (
             <p key={b.id} lang={guessLang(b.text)} className={`mt-0 mb-4 text-[20px] leading-[1.6] whitespace-pre-wrap hyphens-auto ${!words(b.text) && !pauseSecs(b.text) ? 'cue-only' : ''}`}>
-              {splitRuns(b.text).map(([x, k], j) =>
-                k < 0 ? (
-                  <span key={j} className="read-dir">
-                    {x}
-                  </span>
-                ) : k ? (
-                  <span key={j} className={`read-mark m${k}`} title={`${markSecs(k)} s`}>
-                    {x}
+              {rich(b.text).map((s, j) => {
+                const cls = [s.k === -1 ? 'read-dir' : s.k === -2 ? 'read-bul' : s.k ? `read-mark m${s.k}` : '', s.b ? 'fb' : '', s.i ? 'fi' : '', s.u ? 'fu' : ''].filter(Boolean).join(' ')
+                return cls ? (
+                  <span key={j} className={cls} title={s.k > 0 ? `${markSecs(s.k)} s` : undefined}>
+                    {s.t}
                   </span>
                 ) : (
-                  x
-                ),
-              )}
+                  s.t
+                )
+              })}
             </p>
           ),
         )}
@@ -948,7 +949,7 @@ function Row({ d, onOpen, cur }: { d: Doc; onOpen: (id: string) => void; cur?: b
           <b>{d.title || UNTITLED}</b>
           <time>{when(d.updated)}</time>
         </div>
-        <p lang={first ? guessLang(first.text) : undefined}>{first ? said(first.text).replace(/\s+/g, ' ').trim() || first.text : t('Empty', 'Leer')}</p>
+        <p lang={first ? guessLang(first.text) : undefined}>{first ? flat(first.text) || first.text : t('Empty', 'Leer')}</p>
         {(st.words > 0 || st.pause > 0) && <small>{st.time}</small>}
       </div>
       <span className="row-del" aria-hidden="true">
@@ -1329,25 +1330,20 @@ export default function App() {
     if (!keepText) setMsg(draftRef.current)
     draftRef.current = ''
   }
-  /** The direction button: into the fragment being edited, or else into the message field. */
-  const direct = () => {
-    if (editor?.direct()) return
+  /** A tray button: changes the fragment being edited, or else the message field. */
+  const fmt = (f: (e: TextEdit) => TextEdit) => {
+    if (editor?.format(f)) return
     const ta = msgRef.current
     if (!ta) return
     const focused = document.activeElement === ta
     const a = focused ? ta.selectionStart : ta.value.length
     const b = focused ? ta.selectionEnd : ta.value.length
-    const v = ta.value
-    const sel = v.slice(a, b)
-    const pad = a && !/\s/.test(v[a - 1]) ? ' ' : ''
-    const ins = `${pad}[${sel}]`
-    const next = v.slice(0, a) + ins + v.slice(b)
-    const caret = sel ? a + ins.length : a + pad.length + 1
-    // Straight into the field, so the caret is inside the brackets before the next key.
-    ta.value = next
+    const next = f({ value: ta.value, a, b })
+    // Straight into the field, so the caret is in place before the next key.
+    ta.value = next.value
     ta.focus({ preventScroll: true })
-    ta.setSelectionRange(caret, caret)
-    setMsg(next)
+    ta.setSelectionRange(next.a, next.b)
+    setMsg(next.value)
   }
   const send = () => {
     // Only line breaks, no words: a pause of a second per break.
@@ -1372,14 +1368,17 @@ export default function App() {
     if (cid) endCompose(true)
     if (editor.E) editor.endEdit()
     store.snap()
-    const b = { id: Math.random().toString(36).slice(2, 10), text: t, ...(heading ? { h: true } : {}) }
-    store.doc().blocks.push(b)
+    // Markdown pasted or typed: "# " lines become headings, blank lines separate fragments.
+    const parts = heading || pause ? [{ text: t, ...(heading ? { h: true } : {}) }] : fromMarkdown(t)
+    const added = parts.map((p) => ({ id: Math.random().toString(36).slice(2, 10), ...p }))
+    store.doc().blocks.push(...added)
     editor.quiet = true
     store.save()
     editor.quiet = false
-    editor.added(b.id, false)
+    for (const b of added) editor.added(b.id, false)
     setMsg('')
     setHeading(false)
+    setTools(false)
   }
 
   return (
@@ -1417,11 +1416,25 @@ export default function App() {
           </div>
         )}
         {tools && (
-          <div className={`tools ${composing ? 'above' : ''}`} role="group" aria-label={t('More', 'Mehr')}>
-            <button type="button" aria-pressed={heading} onPointerDown={(e) => e.preventDefault()} onClick={() => (setHeading((h) => !h), setTools(false))}>
-              <HugeiconsIcon icon={Heading01Icon} /> {t('Heading', 'Überschrift')}
+          <div className={`tools ${composing ? 'above' : ''}`} role="group" aria-label={t('Format', 'Format')}>
+            <button type="button" className="ic" aria-pressed={heading} aria-label={t('Heading', 'Überschrift')} title={t('Heading', 'Überschrift')} onPointerDown={(e) => e.preventDefault()} onClick={() => (setHeading((h) => !h), setTools(false))}>
+              <HugeiconsIcon icon={Heading01Icon} />
             </button>
-            <button type="button" disabled={heading && !editor?.E} onPointerDown={(e) => e.preventDefault()} onClick={() => (direct(), setTools(false))}>
+            {(
+              [
+                ['**', '**', 'B', t('Bold', 'Fett'), 'fb'],
+                ['*', '*', 'I', t('Italic', 'Kursiv'), 'fi'],
+                ['__', '__', 'U', t('Underline', 'Unterstrichen'), 'fu'],
+              ] as const
+            ).map(([o, c, l, name, cls]) => (
+              <button key={l} type="button" className={`ic ${cls}`} disabled={heading && !editor?.E} aria-label={name} title={name} onPointerDown={(e) => e.preventDefault()} onClick={() => fmt((x) => wrap(x, o, c))}>
+                {l}
+              </button>
+            ))}
+            <button type="button" className="ic" disabled={heading && !editor?.E} aria-label={t('List', 'Liste')} title={t('List', 'Liste')} onPointerDown={(e) => e.preventDefault()} onClick={() => fmt(list)}>
+              <HugeiconsIcon icon={ParagraphBulletsPoint01Icon} />
+            </button>
+            <button type="button" disabled={heading && !editor?.E} onPointerDown={(e) => e.preventDefault()} onClick={() => (fmt(direction), setTools(false))}>
               <HugeiconsIcon icon={DramaIcon} /> {t('Direction', 'Regie')}
             </button>
           </div>
@@ -1451,6 +1464,24 @@ export default function App() {
             if (slash.onKey(e)) return
             if (e.key === 'Escape' && slash.open) return setMsg('')
             if (e.key === 'Escape' && composing) return endCompose()
+            // A new line in a list continues it; Return on an empty item ends the list.
+            if (e.key === 'Enter' && (e.shiftKey || coarse) && !e.nativeEvent.isComposing) {
+              const ta = e.currentTarget
+              const v = ta.value
+              const a = ta.selectionStart
+              const start = v.lastIndexOf('\n', a - 1) + 1
+              const m = v.slice(start, a).match(/^(\s*)([-*•])\s+(.*)$/)
+              if (m && ta.selectionEnd === a) {
+                e.preventDefault()
+                const empty = !m[3].trim() && !v.slice(a).split('\n')[0].trim()
+                const next = empty ? v.slice(0, start) + v.slice(a) : v.slice(0, a) + `\n${m[1]}${m[2]} ` + v.slice(a)
+                const at = empty ? start : a + m[1].length + 3
+                ta.value = next
+                ta.setSelectionRange(at, at)
+                setMsg(next)
+                return
+              }
+            }
             if (e.key === 'Enter' && !e.shiftKey && !coarse && !e.nativeEvent.isComposing) {
               e.preventDefault()
               send()

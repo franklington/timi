@@ -2,7 +2,7 @@
 // Nothing is sent anywhere; the speech never leaves the device.
 import { de, t } from './i18n'
 
-import { pauseLabel, pauseOf, splitRuns, type Doc } from './store'
+import { pauseLabel, pauseOf, rich, type Doc } from './store'
 
 const CRC = (() => {
   const t = new Uint32Array(256)
@@ -72,7 +72,15 @@ const run = (t: string, rpr = '') =>
 /** A paragraph; in spoken text, [directions] are set in grey italics, as scripts do. */
 const para = (t: string, style = '') =>
   `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}${
-    style ? run(t) : splitRuns(t).map(([x, k]) => run(x, k < 0 ? '<w:i/><w:color w:val="767676"/>' : '')).join('')
+    style
+      ? run(t)
+      : rich(t)
+          .map((s) =>
+            s.k === -2
+              ? run('•\t')
+              : run(s.t, (s.b ? '<w:b/>' : '') + (s.i || s.k === -1 ? '<w:i/>' : '') + (s.u ? '<w:u w:val="single"/>' : '') + (s.k === -1 ? '<w:color w:val="767676"/>' : '')),
+          )
+          .join('')
   }</w:p>`
 
 export function docx(d: Doc) {
