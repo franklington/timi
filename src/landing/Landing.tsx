@@ -1,11 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { de, setLang } from '../i18n'
-import { Write, Shape, Rehearse, Private } from '../demos'
 import { BarFace, type BarProps } from './BarFace'
 
 const Bar = lazy(() => import('./Bar'))
-/** Each section opens with the demo from Timi's welcome. */
-const DEMOS = [Write, Shape, Rehearse, Private]
 const Send = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
@@ -25,32 +22,24 @@ const EN = {
   title: 'Write your speech one thought at a time.',
   items: [
     { h: 'Write' },
-    { text: 'Timi looks like a chat with yourself.' },
-    { text: 'Send one thought. Then the next.' },
-    { text: 'No outline, no blank page. Just the sentence you have right now.' },
+    { text: 'Every great speech starts with a single thought.' },
+    { text: 'Send it. Then the next one.' },
     { h: 'Shape' },
-    { text: 'Hold a bubble and drag it to where it belongs.' },
-    { text: 'Drop it on another one and they *become one thought.*' },
-    { text: 'Swipe right to rewrite it.' },
-    { text: 'Not sure about this one? Swipe left and park it. It stays, but outside the speech.', p: true },
+    { text: 'Move your ideas around until they click.' },
+    { text: 'Not ready for this one? Park it for later.', p: true },
     { h: 'Rehearse' },
-    { text: 'Every heading shows its time, so you know how long each part runs.' },
-    { text: 'A slash adds a short pause. / Two slashes, a longer one. //' },
-    { text: '[look up] Stage directions go in square brackets. They don’t count as words.' },
-    { pause: 2 },
-    { text: '**Read & rehearse** shows it all large, ready for the stage.' },
+    { text: 'Know exactly how long every part runs.' },
+    { text: 'Breathe where you mean to. /' },
+    { text: '[smile] Stage directions, right where you need them.' },
     { h: 'Private' },
-    { text: 'Everything stays on your device.' },
-    { text: 'On your laptop too? Scan a code. Sync is end-to-end encrypted, and the key never reaches a server.' },
-    { text: 'No account. No tracking. Free and open source.' },
+    { text: 'Your words stay on your device.' },
+    { text: 'Sync is end-to-end encrypted. Not even we can read it.' },
   ] as Item[],
-  end: 'Your turn. Write a first thought below: it opens in Timi, on your device. Nothing is sent anywhere.',
+  end: 'Your turn. Start with one thought.',
   field: 'Your first thought…',
   open: 'Open Timi',
   other: 'Deutsch',
   send: 'Start a piece with this',
-  fold: 'Fold',
-  unfold: 'Unfold',
   pause: 'Pause',
   word: ['word', 'words'],
   parked: 'parked',
@@ -61,32 +50,24 @@ const DE: typeof EN = {
   title: 'Schreib deine Rede, Gedanke für Gedanke.',
   items: [
     { h: 'Schreiben' },
-    { text: 'Timi sieht aus wie ein Chat mit dir selbst.' },
-    { text: 'Schick einen Gedanken. Dann den nächsten.' },
-    { text: 'Keine Gliederung, kein leeres Blatt. Nur der Satz, den du gerade hast.' },
+    { text: 'Jede große Rede beginnt mit einem einzigen Gedanken.' },
+    { text: 'Schick ihn ab. Dann den nächsten.' },
     { h: 'Formen' },
-    { text: 'Halte eine Blase und zieh sie dorthin, wo sie hingehört.' },
-    { text: 'Leg sie auf eine andere, und beide *werden ein Gedanke.*' },
-    { text: 'Wisch nach rechts, um sie umzuschreiben.' },
-    { text: 'Noch unsicher? Wisch nach links und park sie. Sie bleibt, aber außerhalb der Rede.', p: true },
+    { text: 'Schieb deine Ideen herum, bis alles sitzt.' },
+    { text: 'Noch nicht so weit? Park sie für später.', p: true },
     { h: 'Proben' },
-    { text: 'Jede Überschrift zeigt ihre Zeit. So weißt du, wie lang jeder Teil dauert.' },
-    { text: 'Ein Schrägstrich macht eine kurze Pause. / Zwei eine längere. //' },
-    { text: '[aufschauen] Regieanweisungen stehen in eckigen Klammern. Sie zählen nicht als Wörter.' },
-    { pause: 2 },
-    { text: '**Lesen & üben** zeigt alles groß, bereit für die Bühne.' },
+    { text: 'Wisse genau, wie lang jeder Teil dauert.' },
+    { text: 'Atme, wo du es willst. /' },
+    { text: '[lächeln] Regieanweisungen, genau dort, wo du sie brauchst.' },
     { h: 'Privat' },
-    { text: 'Alles bleibt auf deinem Gerät.' },
-    { text: 'Auch am Laptop? Code scannen. Der Abgleich ist Ende-zu-Ende-verschlüsselt, der Schlüssel erreicht nie einen Server.' },
-    { text: 'Kein Konto. Kein Tracking. Kostenlos und Open Source.' },
+    { text: 'Deine Worte bleiben auf deinem Gerät.' },
+    { text: 'Der Abgleich ist Ende-zu-Ende-verschlüsselt. Nicht einmal wir können ihn lesen.' },
   ],
-  end: 'Jetzt du. Schreib unten einen ersten Gedanken: Er öffnet sich in Timi, auf deinem Gerät. Nichts wird verschickt.',
+  end: 'Jetzt du. Beginne mit einem Gedanken.',
   field: 'Dein erster Gedanke…',
   open: 'Timi öffnen',
   other: 'English',
   send: 'Damit einen Text beginnen',
-  fold: 'Einklappen',
-  unfold: 'Aufklappen',
   pause: 'Pause',
   word: ['Wort', 'Wörter'],
   parked: 'geparkt',
@@ -124,14 +105,7 @@ function Text({ s }: { s: string }) {
   return <span className="txt">{out}</span>
 }
 
-const Chev = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M6 9l6 6 6-6" />
-  </svg>
-)
-
 export default function Landing() {
-  const [folded, setFolded] = useState<Set<number>>(new Set())
   const [msg, setMsg] = useState('')
   const listRef = useRef<HTMLUListElement>(null)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
@@ -150,17 +124,7 @@ export default function Landing() {
   // view's lower edge is shown, so a jump down never leaves bubbles hidden behind it.
   useEffect(() => {
     const scroller = document.getElementById('scroller')!
-    // A demo plays only while it can be seen.
-    const playDemos = () => {
-      for (const el of listRef.current!.querySelectorAll<HTMLElement>(':scope > li.show')) {
-        const r = el.getBoundingClientRect()
-        el.classList.toggle('on', r.bottom > 0 && r.top < innerHeight)
-      }
-    }
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      playDemos()
-      return
-    }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const lis = [...listRef.current!.children] as HTMLElement[]
     lis.forEach((li) => li.classList.add('wait'))
     let frame = 0
@@ -172,7 +136,6 @@ export default function Landing() {
         li.style.setProperty('--d', `${Math.min(d++, 8) * 70}ms`)
         li.classList.replace('wait', 'new')
       }
-      playDemos()
     }
     const onScroll = () => (frame ||= requestAnimationFrame(reveal))
     reveal()
@@ -198,51 +161,21 @@ export default function Landing() {
   }
 
   // Where each bubble sits in its run, for the corners (as in Timi: a run is one block of bubbles).
-  let section = -1
-  let nth = 0
   const rows: ReactNode[] = []
   L.items.forEach((it, i) => {
     const prev = L.items[i - 1]
-    if ('h' in it) nth = sections.findIndex((x) => x.at === i)
     const next = L.items[i + 1]
     if ('h' in it) {
-      section = i
-      const c = folded.has(i)
-      const s = sections.find((x) => x.at === i)!.secs
       rows.push(
-        <li key={i} className={`h ${c ? 'c' : ''}`}>
+        <li key={i} className="h">
           <div className="b">
-            <button
-              type="button"
-              className="chev"
-              aria-expanded={!c}
-              aria-label={c ? L.unfold : L.fold}
-              onClick={() =>
-                setFolded((f) => {
-                  const n = new Set(f)
-                  if (n.has(i)) n.delete(i)
-                  else n.add(i)
-                  return n
-                })
-              }
-            >
-              <Chev />
-            </button>
             <h2 className="txt">{it.h}</h2>
-            <small>{dur(s)}</small>
+            <small>{dur(sections.find((x) => x.at === i)!.secs)}</small>
           </div>
         </li>,
       )
-      const Demo = DEMOS[nth++]
-      if (Demo && !c)
-        rows.push(
-          <li key={`d${i}`} className="show on">
-            <Demo />
-          </li>,
-        )
       return
     }
-    if (folded.has(section)) return
     const gs = !prev || 'h' in prev
     const ge = !next || 'h' in next
     const cls = [gs && 'gs', ge && 'ge', 'p' in it && it.p && 'p', 'pause' in it && 'pause'].filter(Boolean).join(' ')

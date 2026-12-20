@@ -64,8 +64,8 @@
   margin: 0;
   font: inherit;
 }
-.lp li.h .chev {
-  background: rgba(127, 127, 127, 0.12);
+.lp li.h .b {
+  padding: 7px 16px;
 }
 
 /* Bubbles arrive as they come into view, like a thought just sent. */
@@ -98,16 +98,6 @@
 }
 .lp .foot a:hover {
   text-decoration: underline;
-}
-
-/* A section's demo, from Timi's welcome. */
-.lp #list > li.show {
-  justify-content: center;
-  margin: 6px 0 18px;
-  color: var(--ink);
-}
-.lp .demo .bub {
-  font-size: 15px;
 }
 
 /* The top bar before its glass has loaded: the same shapes, frosted. */
