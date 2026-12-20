@@ -99,3 +99,42 @@
 .lp .foot a:hover {
   text-decoration: underline;
 }
+
+/* A section's demo, from Timi's welcome. */
+.lp #list > li.show {
+  justify-content: center;
+  margin: 6px 0 18px;
+  color: var(--ink);
+}
+.lp .demo .bub {
+  font-size: 15px;
+}
+
+/* The top bar before its glass has loaded: the same shapes, frosted. */
+.lp .plain {
+  display: inline-flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--panel2);
+  border: 1px solid var(--rim);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: var(--sat);
+  backdrop-filter: var(--sat);
+}
+.lp .plain > a,
+.lp .plain > button {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.lp .cbtn.send svg {
+  width: 20px;
+  height: 20px;
+}

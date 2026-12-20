@@ -22,7 +22,7 @@ Each thought you send is a fragment; together they make a piece. Hold a fragment
 
 ## Install it
 
-Open the site, then:
+Open https://timi.zawodsky.cc/app/, then:
 
 - **iPhone and iPad (Safari):** Share → Add to Home Screen.
 - **Android (Chrome):** ⋮ → Install app.
@@ -31,27 +31,24 @@ Open the site, then:
 
 It works offline once it has been opened.
 
-## Switch on sync (once, for whoever hosts Timi)
+## Hosting
 
-Sync needs the relay deployed once. It runs on Cloudflare's free plan.
+Everything runs on Cloudflare.
 
-1. Make a free account at dash.cloudflare.com. Open **Workers & Pages** once, so it gives you a `workers.dev` subdomain.
-2. **My Profile → API Tokens → Create Token**, template **Edit Cloudflare Workers**, then Create. Copy the token.
-3. Copy your **Account ID** (Workers & Pages overview, right side).
-4. In this repository on GitHub: **Settings → Secrets and variables → Actions → New repository secret**: `CLOUDFLARE_API_TOKEN` with the token, and `CLOUDFLARE_ACCOUNT_ID` with the ID.
-5. **Actions → Deploy to GitHub Pages → Run workflow.** It deploys the relay, then builds Timi pointed at it.
+- **https://timi.zawodsky.cc**: the landing page at `/`, the app at `/app/`. Static files only, served by a Worker with static assets (`wrangler.jsonc`), with strict security headers written at build (`scripts/headers.mjs` → `dist/_headers`): a Content Security Policy that allows only Timi's own scripts and the two servers it talks to, no framing, no referrer, long caching for the built files. Its own address keeps Timi's local storage apart from every other site.
+- **https://timi-sync.zawodsky.cc**: the sync relay (`sync-server/`). It accepts calls only from Timi's address, limits each mailbox to 1.5 MB and each network address to 300 requests a minute.
 
-Testing locally: `cd sync-server && npm install && npm run dev`, then build Timi with `VITE_SYNC_URL=http://localhost:8787`. If the relay is hosted elsewhere, set its address as the repository variable `SYNC_URL` and add the site's origin to `ALLOWED` in `sync-server/src/index.ts`.
+Every push to `main` builds and deploys both (`.github/workflows/deploy.yml`). It needs one repository secret, `CLOUDFLARE_API_TOKEN`: a Cloudflare API token from the **Edit Cloudflare Workers** template (My Profile → API Tokens → Create Token), saved under Settings → Secrets and variables → Actions.
+
+To run your own copy, change the domains in `wrangler.jsonc`, `sync-server/wrangler.toml`, `ALLOWED` in `sync-server/src/index.ts` and the default `RELAY` in `src/sync.ts` (or build with `VITE_SYNC_URL`). Testing locally: `cd sync-server && npm install && npm run dev`, then build Timi with `VITE_SYNC_URL=http://localhost:8787`.
 
 ## Develop
 
 ```sh
 npm install
 npm run dev      # http://localhost:5173
-npm run build    # into dist/
+npm run build    # into dist/: the landing page (index.html) and the app (app/)
 ```
-
-Every push to `main` builds and publishes the site with GitHub Pages (see `.github/workflows/deploy.yml`). In the repository's Settings → Pages, set **Source** to **GitHub Actions** once.
 
 ## Made with
 

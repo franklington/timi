@@ -3,13 +3,13 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath, URL } from 'node:url'
 
-// base './' lets the same build run from https://<user>.github.io/timi/ or any other folder.
+// base './': the build runs from any folder.
 export default defineConfig({
   base: './',
-  // Two pages: the app, and the landing page (landing/), which is built from the same parts.
+  // Two pages from the same parts: the landing page at the root, and the app in app/.
   build: {
     chunkSizeWarningLimit: 900,
-    rollupOptions: { input: { app: 'index.html', landing: 'landing/index.html' } },
+    rollupOptions: { input: { landing: 'index.html', app: 'app/index.html' } },
   },
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },

@@ -1,0 +1,15 @@
+// Timi's site on Cloudflare: the landing page at /, the app at /app/. Static files only: no
+// code runs on the server, and nothing you write ever reaches it. Security headers come from
+// dist/_headers, written by scripts/headers.mjs at build. Deployed by .github/workflows/deploy.yml.
+{
+  "name": "timi-landing",
+  "account_id": "013281125172c648b1bc8b8d2df8571f",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "timi.zawodsky.cc", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  }
+}

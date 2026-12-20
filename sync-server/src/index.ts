@@ -20,12 +20,14 @@ interface Env {
   BOX: DurableObjectNamespace<Mailbox>
   /** Comma separated extra origins allowed to call (local testing). */
   ORIGINS?: string
+  /** Requests per address and minute: enough for any person's devices, too few to flood it. */
+  LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> }
 }
 
 const MAX_BOX = 1_500_000
 const MAX_HANDOFF = 4096
 const HANDOFF_LIFE = 10 * 60e3
-const ALLOWED = ['https://franklington.github.io', 'https://timi.zawodsky.cc', 'http://localhost:4173', 'http://localhost:5173', 'http://127.0.0.1:4173']
+const ALLOWED = ['https://timi.zawodsky.cc', 'http://localhost:4173', 'http://localhost:5173', 'http://127.0.0.1:4173']
 
 const cors = (origin: string | null, env: Env) => {
   const ok = origin && (ALLOWED.includes(origin) || (env.ORIGINS || '').split(',').includes(origin))
@@ -49,7 +51,9 @@ export default {
     if (m) name = 'm:' + m[1]
     else if ((m = url.pathname.match(/^\/h\/([0-9a-f]{32})\/[ab]$/))) name = 'h:' + m[1]
     let res: Response
-    if (!name) res = new Response(url.pathname === '/' ? 'Timi sync: sealed boxes only.\n' : 'Not found\n', { status: url.pathname === '/' ? 200 : 404 })
+    const ip = req.headers.get('CF-Connecting-IP') || ''
+    if (name && env.LIMIT && !(await env.LIMIT.limit({ key: ip })).success) res = new Response('Slow down\n', { status: 429, headers: { 'Retry-After': '60' } })
+    else if (!name) res = new Response(url.pathname === '/' ? 'Timi sync: sealed boxes only.\n' : 'Not found\n', { status: url.pathname === '/' ? 200 : 404 })
     else {
       const len = Number(req.headers.get('Content-Length') || 0)
       if (len > MAX_BOX) res = new Response('Too large\n', { status: 413 })

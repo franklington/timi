@@ -1258,19 +1258,15 @@ export default function App() {
     setTimeout(() => openSync(code), 300)
   }, [])
 
-  // Opened from the landing page with a first thought (#new=…): it becomes a new piece.
-  // The text stays in the address's fragment, which browsers never send to a server.
+  // Opened from the landing page with a first thought: it becomes a new piece. The landing
+  // page hands it over in this tab's session storage, which only pages of Timi's own address
+  // can write, so no link from elsewhere can put text into anyone's Timi.
   useEffect(() => {
-    const m = location.hash.match(/^#new=(.*)$/s)
-    if (!m) return
-    history.replaceState(history.state, '', location.pathname + location.search)
-    let text = ''
-    try {
-      text = decodeURIComponent(m[1]).slice(0, 20000)
-    } catch {}
-    if (!text.trim()) return
+    const text = sessionStorage.getItem('timi.new')
+    sessionStorage.removeItem('timi.new')
+    if (!text?.trim()) return
     store.newDoc()
-    for (const b of fromMarkdown(text)) store.doc().blocks.push({ id: Math.random().toString(36).slice(2, 10), ...b })
+    for (const b of fromMarkdown(text.slice(0, 20000))) store.doc().blocks.push({ id: Math.random().toString(36).slice(2, 10), ...b })
     store.save()
     open(store.doc().id)
   }, [])

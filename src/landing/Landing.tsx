@@ -1,16 +1,23 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { HugeiconsIcon } from '@hugeicons/react'
-import { ArrowUp02Icon } from '@hugeicons/core-free-icons'
-import { GlassButtonGroup, GlassButtonGroupItem } from '@/components/liquid-glass/glass-button-group'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { de, setLang } from '../i18n'
+import { Write, Shape, Rehearse, Private } from '../demos'
+import { BarFace, type BarProps } from './BarFace'
+
+const Bar = lazy(() => import('./Bar'))
+/** Each section opens with the demo from Timi's welcome. */
+const DEMOS = [Write, Shape, Rehearse, Private]
+const Send = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
 
 // The landing page is itself a Timi piece: the same sky, the same bubbles, the same glass.
 // It is written the way Timi is used, and its headings and stats are counted the way Timi
 // counts them. Writing in its field and sending opens Timi with that thought as a new piece.
 
-const APP = 'https://franklington.github.io/timi/'
+const APP = './app/'
 const SOURCE = 'https://github.com/franklington/timi'
-const GLASS = 'bg-white text-neutral-900 dark:bg-[#2b3040] dark:text-white'
 
 type Item = { h: string } | { text: string; p?: boolean } | { pause: number }
 
@@ -142,8 +149,18 @@ export default function Landing() {
   // Bubbles arrive as they scroll into view, the way a sent thought does. Anything above the
   // view's lower edge is shown, so a jump down never leaves bubbles hidden behind it.
   useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const scroller = document.getElementById('scroller')!
+    // A demo plays only while it can be seen.
+    const playDemos = () => {
+      for (const el of listRef.current!.querySelectorAll<HTMLElement>(':scope > li.show')) {
+        const r = el.getBoundingClientRect()
+        el.classList.toggle('on', r.bottom > 0 && r.top < innerHeight)
+      }
+    }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      playDemos()
+      return
+    }
     const lis = [...listRef.current!.children] as HTMLElement[]
     lis.forEach((li) => li.classList.add('wait'))
     let frame = 0
@@ -155,6 +172,7 @@ export default function Landing() {
         li.style.setProperty('--d', `${Math.min(d++, 8) * 70}ms`)
         li.classList.replace('wait', 'new')
       }
+      playDemos()
     }
     const onScroll = () => (frame ||= requestAnimationFrame(reveal))
     reveal()
@@ -171,17 +189,21 @@ export default function Landing() {
     el.style.height = 'auto'
     el.style.height = `${Math.min(el.scrollHeight + 2, innerHeight * 0.36)}px`
   }
-  // The thought travels in the address's fragment, which the browser keeps to itself.
+  // The thought goes to the app in this tab's session storage: it never leaves the device.
   const send = () => {
     const text = msg.trim()
-    if (text) location.href = `${APP}#new=${encodeURIComponent(text)}`
+    if (!text) return
+    sessionStorage.setItem('timi.new', text)
+    location.href = APP
   }
 
   // Where each bubble sits in its run, for the corners (as in Timi: a run is one block of bubbles).
   let section = -1
+  let nth = 0
   const rows: ReactNode[] = []
   L.items.forEach((it, i) => {
     const prev = L.items[i - 1]
+    if ('h' in it) nth = sections.findIndex((x) => x.at === i)
     const next = L.items[i + 1]
     if ('h' in it) {
       section = i
@@ -211,6 +233,13 @@ export default function Landing() {
           </div>
         </li>,
       )
+      const Demo = DEMOS[nth++]
+      if (Demo && !c)
+        rows.push(
+          <li key={`d${i}`} className="show on">
+            <Demo />
+          </li>,
+        )
       return
     }
     if (folded.has(section)) return
@@ -229,6 +258,15 @@ export default function Landing() {
       </li>,
     )
   })
+
+  const bar: BarProps = {
+    app: APP,
+    openLabel: L.open,
+    otherLabel: L.other,
+    otherLang: de ? 'en' : 'de',
+    onLang: () => setLang(de ? 'en' : 'de'),
+    onTop: () => document.getElementById('scroller')?.scrollTo({ top: 0, behavior: 'smooth' }),
+  }
 
   return (
     <div className="lp">
@@ -258,25 +296,9 @@ export default function Landing() {
 
       <div className="edge" aria-hidden="true" />
       <nav className="topbar">
-        <GlassButtonGroup size="lg" aria-label="Timi" className={GLASS}>
-          <GlassButtonGroupItem asChild>
-            <a href="#" className="brand" onClick={(e) => (e.preventDefault(), document.getElementById('scroller')?.scrollTo({ top: 0, behavior: 'smooth' }))}>
-              <img src="../icon.svg" alt="" width={24} height={24} />
-              Timi
-            </a>
-          </GlassButtonGroupItem>
-        </GlassButtonGroup>
-        <span className="grow" />
-        <GlassButtonGroup size="lg" aria-label={L.open} className={GLASS}>
-          <GlassButtonGroupItem className="lang" lang={de ? 'en' : 'de'} onClick={() => setLang(de ? 'en' : 'de')}>
-            {L.other}
-          </GlassButtonGroupItem>
-          <GlassButtonGroupItem asChild>
-            <a href={APP} className="open">
-              {L.open}
-            </a>
-          </GlassButtonGroupItem>
-        </GlassButtonGroup>
+        <Suspense fallback={<BarFace.Plain {...bar} />}>
+          <Bar {...bar} />
+        </Suspense>
       </nav>
 
       <footer className="composer panel">
@@ -297,7 +319,7 @@ export default function Landing() {
           }}
         />
         <button type="button" className="cbtn send" aria-label={L.send} title={L.send} disabled={!msg.trim()} onClick={send}>
-          <HugeiconsIcon icon={ArrowUp02Icon} />
+          <Send />
         </button>
       </footer>
     </div>

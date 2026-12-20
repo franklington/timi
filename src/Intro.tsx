@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { fresh } from './store'
 import { lang, setLang, t } from './i18n'
+import { Write, Shape, Rehearse, Private } from './demos'
 
 const SEEN = 'timi.welcomed'
 
@@ -13,51 +14,6 @@ if (!intro.showing) localStorage.setItem(SEEN, '1')
 
 let open: () => void = () => {}
 export const showIntro = () => open()
-
-const Lock = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <rect x="5" y="10.5" width="14" height="10" rx="3" fill="currentColor" />
-    <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-  </svg>
-)
-
-function Write() {
-  return (
-    <div className="demo write" aria-hidden="true">
-      <span className="bub" style={{ '--i': 0 } as React.CSSProperties}>{t('Open with the camping story', 'Mit der Camping-Geschichte anfangen')}</span>
-      <span className="bub" style={{ '--i': 1 } as React.CSSProperties}>{t('Thank the parents', 'Den Eltern danken')}</span>
-      <span className="bub" style={{ '--i': 2 } as React.CSSProperties}>{t('Keep it short!', 'Kurz halten!')}</span>
-      <span className="field">
-        <span className="caret" />
-        <span className="go" />
-      </span>
-    </div>
-  )
-}
-
-function Shape() {
-  return (
-    <div className="demo shape" aria-hidden="true">
-      <span className="bub a">{t('Thank the parents', 'Den Eltern danken')}</span>
-      <span className="bub b">{t('Keep it short!', 'Kurz halten!')}</span>
-      <span className="bub c">{t('Open with the camping story', 'Mit der Camping-Geschichte anfangen')}</span>
-      <span className="finger" />
-    </div>
-  )
-}
-
-function Private() {
-  return (
-    <div className="demo private-demo" aria-hidden="true">
-      <span className="dev phone" />
-      <span className="dev laptop" />
-      <span className="trail" />
-      <span className="sealed">
-        <Lock />
-      </span>
-    </div>
-  )
-}
 
 const PAGES = () => [
   {
@@ -69,6 +25,11 @@ const PAGES = () => [
     demo: <Shape />,
     title: t('Then shape it.', 'Dann gib ihm Form.'),
     text: t('Hold a bubble and drag it where it belongs; shake it to throw it away. Swipe left to park an idea, right to rewrite it.', 'Halte eine Blase und zieh sie dorthin, wo sie hingehört; schüttel sie, um sie wegzuwerfen. Nach links wischen parkt eine Idee, nach rechts schreibst du sie um.'),
+  },
+  {
+    demo: <Rehearse />,
+    title: t('Then rehearse.', 'Dann probe.'),
+    text: t('Headings show how long each part runs. A slash adds a pause, [brackets] hold stage directions. Read & rehearse shows it all large.', 'Überschriften zeigen, wie lang jeder Teil dauert. Ein Schrägstrich macht eine Pause, [Klammern] halten Regieanweisungen. Lesen & üben zeigt alles groß.'),
   },
   {
     demo: <Private />,

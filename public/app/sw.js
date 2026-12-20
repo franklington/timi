@@ -2,10 +2,10 @@
 // version shows at once; offline, or on a slow line (over 3 s), the copy kept here is used.
 // The page's files have their version in their names, so they come from the cache at once.
 // Nothing you write passes through here: it stays in this device's local storage.
-const CACHE = 'timi-v2'
+const CACHE = 'timi-v3'
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg'])))
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', '../icon.svg'])))
   self.skipWaiting()
 })
 
