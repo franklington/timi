@@ -1258,6 +1258,23 @@ export default function App() {
     setTimeout(() => openSync(code), 300)
   }, [])
 
+  // Opened from the landing page with a first thought (#new=…): it becomes a new piece.
+  // The text stays in the address's fragment, which browsers never send to a server.
+  useEffect(() => {
+    const m = location.hash.match(/^#new=(.*)$/s)
+    if (!m) return
+    history.replaceState(history.state, '', location.pathname + location.search)
+    let text = ''
+    try {
+      text = decodeURIComponent(m[1]).slice(0, 20000)
+    } catch {}
+    if (!text.trim()) return
+    store.newDoc()
+    for (const b of fromMarkdown(text)) store.doc().blocks.push({ id: Math.random().toString(36).slice(2, 10), ...b })
+    store.save()
+    open(store.doc().id)
+  }, [])
+
   // Keep the composer right on top of the on-screen keyboard. Safari slides the whole page
   // up when a field near the bottom is focused (and when you drag with the keyboard up), which
   // moves the composer a second time and makes it jump. Timi doesn't scroll as a page, so that

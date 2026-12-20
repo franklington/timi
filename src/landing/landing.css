@@ -1,0 +1,101 @@
+/* The landing page: Timi's own styles (styles.css), and only what a page about Timi needs. */
+.lp {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+.lp .topbar .grow {
+  flex: 1;
+}
+.lp .brand {
+  gap: 8px;
+  padding-inline: 12px 16px;
+  font: 800 17px/1 var(--font-round);
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+.lp .brand img {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+.lp .open,
+.lp .lang {
+  padding-inline: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.lp .lang {
+  font-weight: 500;
+  color: var(--mute);
+}
+
+.lp .hero {
+  padding: clamp(24px, 9vh, 96px) 6px 26px;
+}
+.lp #title {
+  font-size: clamp(32px, 8vw, 50px);
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  cursor: default;
+  max-width: 15ch;
+  text-wrap: balance;
+}
+.lp .stats {
+  margin-top: 10px;
+  font-size: 15px;
+}
+
+.lp #list > li {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.lp .b {
+  cursor: default;
+}
+.lp #list > li.h {
+  margin: 30px 0 10px;
+}
+.lp #list > li.h:first-child {
+  margin-top: 4px;
+}
+.lp li.h h2 {
+  margin: 0;
+  font: inherit;
+}
+.lp li.h .chev {
+  background: rgba(127, 127, 127, 0.12);
+}
+
+/* Bubbles arrive as they come into view, like a thought just sent. */
+.lp #list > li.wait .b {
+  opacity: 0;
+}
+.lp #list > li.new .b {
+  animation: pop 0.6s var(--bounce) var(--d, 0ms) both;
+}
+
+.lp .end {
+  margin: 40px auto 10px;
+  max-width: 36ch;
+  text-align: center;
+  color: var(--mute);
+  font-size: 15px;
+  text-wrap: balance;
+}
+.lp .foot {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--mute);
+}
+.lp .foot a {
+  color: var(--blue);
+  text-decoration: none;
+}
+.lp .foot a:hover {
+  text-decoration: underline;
+}
