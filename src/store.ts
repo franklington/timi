@@ -113,6 +113,15 @@ export const store = {
     persist()
     store.emit()
   },
+  /** Drop pieces that never got a title or a fragment, the way an empty note disappears. */
+  prune() {
+    const keep = S.docs.filter((d) => d.blocks.length || d.title.trim())
+    if (keep.length === S.docs.length) return
+    S.docs = keep.length ? keep : [{ id: uid(), title: '', blocks: [], updated: Date.now() }]
+    if (!S.docs.some((d) => d.id === S.cur)) S.cur = S.docs[0].id
+    persist()
+    store.emit()
+  },
   deleteDoc(id: string) {
     store.snap()
     S.docs = S.docs.filter((d) => d.id !== id)

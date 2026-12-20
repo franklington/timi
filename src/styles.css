@@ -116,7 +116,7 @@ textarea {
   --bg: color-mix(in oklab, var(--sbg) 4%, #05070c);
 }
 .backdrop {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
@@ -143,7 +143,7 @@ textarea {
 }
 /* Weather you can barely see: fine rain, or a few flakes, falling slowly. */
 .weather {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
@@ -213,7 +213,8 @@ textarea {
   mask-image: linear-gradient(#000 45%, transparent);
 }
 
-#scroller {
+#scroller,
+.home .scroll {
   position: fixed;
   inset: 0;
   z-index: 1;
@@ -566,7 +567,7 @@ li.compact .b {
 }
 
 /* ---------- composer ---------- */
-#composer {
+.composer {
   position: fixed;
   z-index: 20;
   left: 0;
@@ -582,7 +583,7 @@ li.compact .b {
   border-radius: 28px;
   transition: bottom 0.25s var(--spring);
 }
-#msg {
+.msg {
   flex: 1;
   display: block;
   resize: none;
@@ -597,31 +598,40 @@ li.compact .b {
   max-height: 36dvh;
   outline: none;
 }
-[data-theme='dark'] #msg {
+[data-theme='dark'] .msg {
   background: rgba(0, 0, 0, 0.28);
 }
-#msg:focus-visible {
+.msg:focus-visible {
   border-color: rgba(26, 108, 255, 0.55);
 }
-#msg::placeholder {
+.msg::placeholder {
   color: var(--mute);
 }
-#composer > button {
+.composer > button {
   flex: none;
 }
-#composer > button:disabled {
+.composer > button:disabled {
   opacity: 0.35;
 }
 
 /* ---------- reading ---------- */
+/* Read slides up as a solid sheet, and back down when it closes. */
 .readview {
   background: var(--bg);
-  animation: rise 0.5s var(--spring);
+  animation: sheet-in 0.55s var(--spring);
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.12);
 }
-@keyframes rise {
+.readview.leaving {
+  animation: sheet-out 0.28s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+@keyframes sheet-in {
   from {
-    transform: translateY(40px);
-    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
   }
 }
 .actionbar {
@@ -655,4 +665,171 @@ li.compact .b {
 }
 #list:has(li.held) > li:not(.held) {
   opacity: 0.4;
+}
+
+/* ---------- two screens: all pieces, and one piece ---------- */
+.screen {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+  transition:
+    transform 0.55s var(--spring),
+    visibility 0s;
+}
+.screen.away {
+  visibility: hidden;
+  transition:
+    transform 0.55s var(--spring),
+    visibility 0s 0.55s;
+}
+.screen.piece {
+  z-index: 2;
+  box-shadow: -12px 0 40px rgba(10, 20, 50, 0.12);
+}
+.screen.piece.away {
+  transform: translateX(100%);
+}
+.screen.home {
+  z-index: 1;
+}
+.screen.home.away {
+  transform: translateX(-24%);
+}
+.screen.home::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  background: rgba(10, 15, 30, 0.12);
+  opacity: 0;
+  transition: opacity 0.55s;
+}
+.screen.home.away::after {
+  opacity: 1;
+}
+
+.home .hero {
+  padding: 4px 6px 16px;
+}
+.kicker {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mute);
+}
+.home-title {
+  margin: 0;
+  font: 800 clamp(28px, 7.4vw, 34px) / 1.1 var(--font-round);
+  letter-spacing: -0.015em;
+}
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 24px;
+  overflow: hidden;
+}
+.row {
+  position: relative;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+  outline: none;
+}
+.row + .row .row-in {
+  border-top: 0.5px solid rgba(127, 127, 127, 0.25);
+}
+.row-in {
+  position: relative;
+  z-index: 1;
+  padding: 12px 18px 13px;
+  background: var(--panel2);
+}
+.row:active .row-in,
+.row:focus-visible .row-in {
+  background: color-mix(in srgb, var(--panel2) 80%, var(--blue) 8%);
+}
+.row-top {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.row-top b {
+  flex: 1;
+  font-size: 17px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row-top time {
+  font-size: 13px;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.row p {
+  margin: 2px 0 4px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--mute);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.row small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--blue);
+  opacity: 0.85;
+}
+.row-del {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 26px;
+  background: var(--red);
+  color: #fff;
+  visibility: hidden;
+}
+.row.swiping .row-del {
+  visibility: visible;
+}
+.row-del svg {
+  width: 22px;
+  height: 22px;
+  transition: scale 0.35s var(--bounce);
+}
+.row.arm .row-del svg {
+  scale: 1.25;
+}
+.home-empty {
+  text-align: center;
+  padding: 12vh 24px 0;
+  max-width: 34ch;
+  margin: 0 auto;
+}
+.home-empty b {
+  display: block;
+  font: 800 22px/1.2 var(--font-round);
+  margin-bottom: 8px;
+}
+.home-empty span {
+  color: var(--mute);
+}
+.private {
+  margin: 18px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--mute);
+  opacity: 0.8;
+}
+.row.swiping .row-in {
+  background: linear-gradient(var(--panel2), var(--panel2)), var(--bg);
 }

@@ -72,7 +72,7 @@ const para = (t: string, style = '') =>
 export function docx(d: Doc) {
   const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-  let body = para(d.title || 'Untitled speech', 'Title')
+  let body = para(d.title || 'Untitled', 'Title')
   d.blocks.filter((b) => !b.p).forEach((b) => (body += para(b.text, b.h ? 'Heading1' : '')))
   const parked = d.blocks.filter((b) => b.p)
   if (parked.length) {
@@ -140,4 +140,4 @@ export async function saveFile(blob: Blob, filename: string): Promise<'shared' |
   return 'saved'
 }
 
-export const fileName = (title: string, ext: string) => `${(title || 'Speech').replace(/[\\/:*?"<>|\u0000-\u001F]/g, '').trim() || 'Speech'}.${ext}`
+export const fileName = (title: string, ext: string) => `${(title || 'Timi').replace(/[\\/:*?"<>|\u0000-\u001F]/g, '').trim() || 'Timi'}.${ext}`

@@ -1,7 +1,7 @@
 {
   "name": "Timi",
   "short_name": "Timi",
-  "description": "Draft a speech the way you text yourself, then shape it by moving bubbles. Everything stays on your device.",
+  "description": "Write the way you text yourself, then shape it by moving the bubbles. Everything stays on your device.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

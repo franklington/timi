@@ -9,7 +9,8 @@ import {
   Delete02Icon,
   FileExportIcon,
   Heading01Icon,
-  Menu01Icon,
+  ArrowLeft01Icon,
+  PencilEdit02Icon,
   MoreHorizontalIcon,
   PauseIcon,
   PlayIcon,
@@ -18,19 +19,19 @@ import {
 } from '@hugeicons/core-free-icons'
 
 import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
-import { GlassMenu, GlassMenuContent, GlassMenuGroup, GlassMenuCheckboxItem, GlassMenuItem, GlassMenuLabel, GlassMenuRadioGroup, GlassMenuRadioItem, GlassMenuSeparator, GlassMenuTrigger } from '@/components/liquid-glass/glass-menu'
+import { GlassMenu, GlassMenuContent, GlassMenuCheckboxItem, GlassMenuItem, GlassMenuSeparator, GlassMenuTrigger } from '@/components/liquid-glass/glass-menu'
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger } from '@/components/liquid-glass/glass-dropdown-menu'
 import { createConfirm, createDialogController, GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogFooter, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog'
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 
 import { Editor } from './editor'
-import { store, splitSentences, words, dur, spoken } from './store'
+import { store, splitSentences, words, dur, spoken, type Doc } from './store'
 import { asText, docx, fileName, saveFile } from './docx'
 import { sky } from './sky'
 
 const useStore = () => useSyncExternalStore(store.subscribe, store.version)
 
-/* ---------- the speech menu, backup and help ---------- */
+/* ---------- menus, backup and help ---------- */
 const confirmDelete = createConfirm()
 const backupDialog = createDialogController()
 const helpDialog = createDialogController()
@@ -54,61 +55,77 @@ function undo() {
   if (!store.undo()) toast('Nothing to undo')
 }
 
-function SpeechMenu() {
-  useStore()
+function WeatherItem() {
   useSyncExternalStore(sky.subscribe, () => `${sky.weatherOn()}${sky.label}`)
-  const docs = [...store.state.docs].sort((a, b) => b.updated - a.updated)
+  return (
+    <GlassMenuCheckboxItem value="weather" checked={sky.weatherOn()} onCheckedChange={(on) => sky.setWeather(Boolean(on))}>
+      <span className="flex flex-col leading-tight">
+        Sky follows the weather
+        <span className="text-[12px] font-normal opacity-60">{sky.weatherOn() ? sky.label || 'Looking outside…' : 'Uses your rough location'}</span>
+      </span>
+    </GlassMenuCheckboxItem>
+  )
+}
+
+/** The welcome screen's menu: things about Timi as a whole. */
+function HomeMenu({ onNew }: { onNew: () => void }) {
+  return (
+    <GlassMenu tempo="quick">
+      <GlassButtonGroup size="lg" aria-label="Timi">
+        <GlassMenuTrigger asChild>
+          <GlassButtonGroupItem aria-label="More">
+            <HugeiconsIcon icon={MoreHorizontalIcon} />
+          </GlassButtonGroupItem>
+        </GlassMenuTrigger>
+        <GlassButtonGroupItem aria-label="New piece" onClick={onNew}>
+          <HugeiconsIcon icon={PencilEdit02Icon} />
+        </GlassButtonGroupItem>
+      </GlassButtonGroup>
+      <GlassMenuContent align="end" className="w-72">
+        <GlassMenuItem onSelect={() => void backupDialog.open()}>Backup and restore</GlassMenuItem>
+        <GlassMenuItem onSelect={() => void helpDialog.open()}>Gestures</GlassMenuItem>
+        <GlassMenuSeparator />
+        <WeatherItem />
+      </GlassMenuContent>
+    </GlassMenu>
+  )
+}
+
+/** Inside a piece: undo, read, and the piece's own actions. */
+function PieceBar({ onRead, onDeleted }: { onRead: () => void; onDeleted: () => void }) {
   const cur = store.doc()
   return (
-    <GlassMenu>
-      <GlassButtonGroup size="lg" aria-label="Speeches menu">
+    <GlassMenu tempo="quick">
+      <GlassButtonGroup size="lg" aria-label="Piece">
+        <GlassButtonGroupItem aria-label="Undo" onClick={undo}>
+          <HugeiconsIcon icon={Undo02Icon} />
+        </GlassButtonGroupItem>
+        <GlassButtonGroupItem aria-label="Read and rehearse" onClick={onRead}>
+          <HugeiconsIcon icon={BookOpen01Icon} />
+        </GlassButtonGroupItem>
         <GlassMenuTrigger asChild>
-          <GlassButtonGroupItem aria-label="Speeches">
-            <HugeiconsIcon icon={Menu01Icon} />
+          <GlassButtonGroupItem aria-label="More">
+            <HugeiconsIcon icon={MoreHorizontalIcon} />
           </GlassButtonGroupItem>
         </GlassMenuTrigger>
       </GlassButtonGroup>
-      <GlassMenuContent className="max-h-[70dvh] w-72 overflow-y-auto">
-        <GlassMenuGroup>
-          <GlassMenuLabel>Speeches</GlassMenuLabel>
-          <GlassMenuRadioGroup value={cur.id} onValueChange={(v) => store.setCurrent(String(v))}>
-            {docs.map((d) => (
-              <GlassMenuRadioItem key={d.id} value={d.id}>
-                <span className="truncate">{d.title || 'Untitled speech'}</span>
-                <span className="ml-auto pl-3 text-[13px] font-normal opacity-60">{store.stats(d).time}</span>
-              </GlassMenuRadioItem>
-            ))}
-          </GlassMenuRadioGroup>
-        </GlassMenuGroup>
-        <GlassMenuSeparator />
-        <GlassMenuItem
-          onSelect={() => {
-            store.newDoc()
-            setTimeout(() => document.getElementById('title')?.focus(), 350)
-          }}
-        >
-          New speech
-        </GlassMenuItem>
+      <GlassMenuContent align="end" className="w-64">
         <GlassMenuItem onSelect={() => void exportWord()}>Save as Word</GlassMenuItem>
-        <GlassMenuItem onSelect={() => void backupDialog.open()}>Backup and restore</GlassMenuItem>
+        <GlassMenuItem onSelect={() => void copyText(asText(store.doc()), 'Copied as text')}>Copy as text</GlassMenuItem>
         <GlassMenuItem onSelect={() => void helpDialog.open()}>Gestures</GlassMenuItem>
-        <GlassMenuCheckboxItem value="weather" checked={sky.weatherOn()} onCheckedChange={(on) => sky.setWeather(Boolean(on))}>
-          <span className="flex flex-col leading-tight">
-            Sky follows the weather
-            <span className="text-[12px] font-normal opacity-60">{sky.weatherOn() ? sky.label || 'Looking outside…' : 'Uses your rough location'}</span>
-          </span>
-        </GlassMenuCheckboxItem>
         <GlassMenuSeparator />
         <GlassMenuItem
           destructive
           onSelect={async () => {
             if (await confirmDelete()) {
+              const name = cur.title || 'Untitled'
               store.deleteDoc(cur.id)
-              toast(`Deleted “${cur.title || 'Untitled speech'}”`, { action: { label: 'Undo', onAction: undo } })
+              onDeleted()
+              toast(`Deleted “${name}”`, { action: { label: 'Undo', onAction: undo } })
             }
           }}
         >
-          Delete this speech
+          Delete this piece
         </GlassMenuItem>
       </GlassMenuContent>
     </GlassMenu>
@@ -121,14 +138,14 @@ function Dialogs() {
   const restore = () => {
     const n = store.restore(backupRef.current?.value ?? '')
     if (n < 0) toast.error('That isn’t a Timi backup', { description: 'Paste the whole text you copied with Copy Backup.' })
-    else toast.success(`Added ${n} speech${n === 1 ? '' : 'es'}`)
+    else toast.success(`Added ${n} piece${n === 1 ? '' : 's'}`)
   }
   return (
     <>
       <GlassDialog alert controller={confirmDelete.controller}>
         <GlassDialogContent>
-          <GlassDialogTitle>Delete “{cur.title || 'Untitled speech'}”?</GlassDialogTitle>
-          <GlassDialogDescription>All its blocks go with it. You can undo it right after.</GlassDialogDescription>
+          <GlassDialogTitle>Delete “{cur.title || 'Untitled'}”?</GlassDialogTitle>
+          <GlassDialogDescription>All its fragments go with it. You can undo it right after.</GlassDialogDescription>
           <GlassDialogFooter>
             <GlassDialogClose>Cancel</GlassDialogClose>
             <GlassDialogClose variant="solid" value="confirm">
@@ -141,7 +158,7 @@ function Dialogs() {
       <GlassDialog controller={backupDialog}>
         <GlassDialogContent>
           <GlassDialogTitle>Backup and Restore</GlassDialogTitle>
-          <GlassDialogDescription>Your speeches live only on this device. Copy a backup to keep it safe or to move it to another device, and paste one here to add its speeches.</GlassDialogDescription>
+          <GlassDialogDescription>Everything you write lives only on this device. Copy a backup to keep it safe or to move it to another device, and paste one here to add its pieces.</GlassDialogDescription>
             <textarea
               ref={backupRef}
               rows={3}
@@ -184,16 +201,16 @@ function Dialogs() {
 }
 
 const GESTURES: [string, string][] = [
-  ['Tap', 'Edit the bubble where it is.'],
-  ['Return', 'Split it at the cursor. In an empty bubble, finish.'],
+  ['Tap', 'Edit the fragment where it is.'],
+  ['Return', 'Split it at the cursor. In an empty fragment, finish.'],
   ['Backspace', 'At the very start: join it to the one above.'],
   ['Hold', 'Lift it: actions appear above it.'],
   ['Hold and drag', 'Move it. The others make room.'],
-  ['Drop onto', 'Pause over the middle of another bubble until it rings blue, then let go: they join.'],
+  ['Drop onto', 'Pause over the middle of another fragment until it rings blue, then let go: they join.'],
   ['Swipe left', 'Delete.'],
-  ['Swipe right', 'Park an idea: kept, but left out of the speech and its time.'],
+  ['Swipe right', 'Park an idea: kept, but left out of the piece and its time.'],
   ['Heading arrow', 'Fold a section, then drag it as one piece.'],
-  ['Computer', 'Click to edit, drag with the mouse, right-click for actions, ↑ ↓ at a bubble’s edge to move between bubbles, Ctrl+Z to undo.'],
+  ['Computer', 'Click to edit, drag with the mouse, right-click for actions, ↑ ↓ at a fragment’s edge to move between fragments, Ctrl+Z to undo.'],
 ]
 
 /* ---------- the action bar over a held bubble ---------- */
@@ -238,7 +255,7 @@ function ActionBar({ id, rect, editor }: { id: string; rect: DOMRect; editor: Ed
   return (
     <div ref={ref} className="actionbar fixed z-40" style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0, visibility: pos ? 'visible' : 'hidden' }}>
       <GlassDropdownMenu>
-        <GlassButtonGroup aria-label="Bubble actions" size="lg">
+        <GlassButtonGroup aria-label="Fragment actions" size="lg">
           {b.h ? (
             <>
               <GlassButtonGroupItem onClick={() => act('fold')}>{b.c ? 'Unfold' : 'Fold'}</GlassButtonGroupItem>
@@ -298,20 +315,25 @@ function ReadView({ onClose }: { onClose: () => void }) {
     const iv = setInterval(() => setMs(Date.now() - start), 250)
     return () => clearInterval(iv)
   }, [run])
+  const [leaving, setLeaving] = useState(false)
+  const close = () => {
+    setLeaving(true)
+    setTimeout(onClose, 280)
+  }
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close()
     addEventListener('keydown', esc)
     return () => removeEventListener('keydown', esc)
-  }, [onClose])
+  }, [])
   const s = Math.floor(ms / 1000)
   const shown = d.blocks.filter((b) => !b.p)
   return (
-    <div className="readview fixed inset-0 z-30 overflow-y-auto" role="dialog" aria-modal="true" aria-label={`Read ${d.title || 'speech'}`}>
+    <div className={`readview fixed inset-0 z-30 overflow-y-auto ${leaving ? 'leaving' : ''}`} role="dialog" aria-modal="true" aria-label={`Read ${d.title || 'Untitled'}`}>
       <div className="sticky top-0 z-10 flex items-center gap-2 px-3 pt-[calc(10px+env(safe-area-inset-top))] pb-3">
-        <GlassButton size="lg" material="tinted" className="w-12 !px-0" aria-label="Close" onClick={onClose} icon={<HugeiconsIcon icon={Cancel01Icon} />} />
+        <GlassButton size="lg" material="tinted" className="w-12 !px-0" aria-label="Close" onClick={close} icon={<HugeiconsIcon icon={Cancel01Icon} />} />
         <div className="flex-1" />
         <GlassButtonGroup size="lg" aria-label="Share">
-          <GlassButtonGroupItem aria-label="Copy as text" onClick={() => void copyText(asText(d), 'Speech copied as text')}>
+          <GlassButtonGroupItem aria-label="Copy as text" onClick={() => void copyText(asText(d), 'Copied as text')}>
             <HugeiconsIcon icon={Copy01Icon} />
           </GlassButtonGroupItem>
           <GlassButtonGroupItem onClick={() => void exportWord()}>
@@ -320,7 +342,7 @@ function ReadView({ onClose }: { onClose: () => void }) {
         </GlassButtonGroup>
       </div>
       <article className="mx-auto max-w-[680px] px-6 pb-[calc(140px+env(safe-area-inset-bottom))]">
-        <h1 className="m-0 font-round text-[34px] leading-[1.1] font-extrabold tracking-tight">{d.title || 'Untitled speech'}</h1>
+        <h1 className="m-0 font-round text-[34px] leading-[1.1] font-extrabold tracking-tight">{d.title || 'Untitled'}</h1>
         <p className="mt-2 mb-8 text-[15px] text-[var(--mute)]">
           {w} words · aim for about {dur(w)}
         </p>
@@ -364,7 +386,7 @@ function ReadView({ onClose }: { onClose: () => void }) {
   )
 }
 
-/* The speech's title: an editable heading, not a form field, so iOS offers no contact
+/* The piece's title: an editable heading, not a form field, so iOS offers no contact
    autofill and no field-to-field bar. Plain text only; Return finishes. */
 function TitleField({ editor }: { editor: Editor | null }) {
   const ref = useRef<HTMLHeadingElement>(null)
@@ -378,8 +400,8 @@ function TitleField({ editor }: { editor: Editor | null }) {
       id="title"
       ref={ref}
       role="textbox"
-      aria-label="Speech title"
-      aria-placeholder="Untitled speech"
+      aria-label="Title"
+      aria-placeholder="Untitled"
       data-empty={d.title ? undefined : ''}
       contentEditable="plaintext-only"
       suppressContentEditableWarning
@@ -416,6 +438,181 @@ function TitleField({ editor }: { editor: Editor | null }) {
   )
 }
 
+/** Each screen paints its own sky, so one can slide over the other without showing through. */
+const SkyLayers = () => (
+  <>
+    <div className="backdrop" aria-hidden="true" />
+    <div className="weather" aria-hidden="true" />
+  </>
+)
+
+/* ---------- the welcome screen: every piece, newest first ---------- */
+function when(t: number) {
+  const d = new Date(t)
+  const now = new Date()
+  const days = Math.round((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 864e5)
+  if (Date.now() - t < 6e4) return 'Now'
+  if (days === 0) return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  if (days === 1) return 'Yesterday'
+  if (days < 7) return d.toLocaleDateString(undefined, { weekday: 'long' })
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) })
+}
+
+function greeting() {
+  const now = new Date()
+  const h = now.getHours()
+  const part = h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 22 ? 'evening' : 'night'
+  return `${now.toLocaleDateString('en', { weekday: 'long' })} ${part}`
+}
+
+function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
+  const ref = useRef<HTMLLIElement>(null)
+  const st = store.stats(d)
+  const first = d.blocks.find((b) => !b.h && !b.p) ?? d.blocks[0]
+  const g = useRef<{ x: number; y: number; dx: number; on: boolean; id: number } | null>(null)
+  const set = (dx: number, anim = false) => {
+    const el = ref.current!.firstElementChild as HTMLElement
+    el.style.transition = anim ? 'transform .45s var(--spring)' : 'none'
+    el.style.transform = dx ? `translateX(${dx}px)` : ''
+    ref.current!.classList.toggle('arm', dx < -90)
+    ref.current!.classList.toggle('swiping', dx !== 0)
+  }
+  return (
+    <li
+      ref={ref}
+      className="row"
+      onPointerDown={(e) => (g.current = { x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId })}
+      onPointerMove={(e) => {
+        const p = g.current
+        if (!p || p.id !== e.pointerId) return
+        const dx = e.clientX - p.x
+        if (!p.on) {
+          if (Math.abs(e.clientY - p.y) > 10) return void (g.current = null)
+          if (dx > -12) return
+          p.on = true
+          ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+        }
+        p.dx = Math.min(0, dx)
+        set(p.dx < -90 ? -90 + (p.dx + 90) * 0.5 - 0 : p.dx)
+      }}
+      onPointerUp={() => {
+        const p = g.current
+        g.current = null
+        if (!p) return
+        if (!p.on) return onOpen(d.id)
+        if (p.dx < -90) {
+          set(-innerWidth, true)
+          setTimeout(() => {
+            store.deleteDoc(d.id)
+            store.prune()
+            toast(`Deleted “${d.title || 'Untitled'}”`, { action: { label: 'Undo', onAction: undo } })
+          }, 240)
+        } else set(0, true)
+      }}
+      onPointerCancel={() => ((g.current = null), set(0, true))}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen(d.id))}
+      tabIndex={0}
+      role="link"
+      aria-label={`${d.title || 'Untitled'}, ${st.blocks} fragments, ${when(d.updated)}`}
+    >
+      <div className="row-in">
+        <div className="row-top">
+          <b>{d.title || 'Untitled'}</b>
+          <time>{when(d.updated)}</time>
+        </div>
+        <p>{first ? first.text : 'Empty'}</p>
+        <small>
+          {st.blocks} fragment{st.blocks === 1 ? '' : 's'} · about {st.time}
+        </small>
+      </div>
+      <span className="row-del" aria-hidden="true">
+        <HugeiconsIcon icon={Delete02Icon} />
+      </span>
+    </li>
+  )
+}
+
+function Home({ onOpen, onNew, active }: { onOpen: (id: string) => void; onNew: (text?: string) => void; active: boolean }) {
+  useStore()
+  useSyncExternalStore(sky.subscribe, () => sky.label)
+  const docs = store.state.docs.filter((d) => d.blocks.length || d.title.trim()).sort((a, b) => b.updated - a.updated)
+  const [msg, setMsg] = useState('')
+  const ta = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const t = ta.current!
+    t.style.height = 'auto'
+    t.style.height = `${Math.min(t.scrollHeight + 2, innerHeight * 0.3)}px`
+  }, [msg])
+  const start = () => {
+    const t = msg.trim()
+    if (!t) return
+    setMsg('')
+    ta.current?.blur()
+    onNew(t)
+  }
+  return (
+    <section className={`screen home ${active ? '' : 'away'}`} inert={!active} aria-label="All pieces">
+      <SkyLayers />
+      <div className="scroll">
+        <div className="wrap">
+          <header className="hero">
+            <p className="kicker">
+              {greeting()}
+              {sky.label ? ` · ${sky.label}` : ''}
+            </p>
+            <h1 className="home-title">Timi</h1>
+          </header>
+          {docs.length ? (
+            <ul className="rows panel">
+              {docs.map((d) => (
+                <Row key={d.id} d={d} onOpen={onOpen} />
+              ))}
+            </ul>
+          ) : (
+            <div className="home-empty">
+              <b>Nothing here yet</b>
+              <span>Write a first thought below. Each thought becomes a fragment you can move, join and split.</span>
+            </div>
+          )}
+          <p className="private">Everything stays on this device.</p>
+        </div>
+      </div>
+      <nav className="topbar">
+        <div className="flex-1" />
+        <HomeMenu onNew={() => onNew()} />
+      </nav>
+      <footer className="composer panel">
+        <textarea
+          ref={ta}
+          className="msg"
+          rows={1}
+          value={msg}
+          aria-label="Start a new piece"
+          autoComplete="off"
+          placeholder="Start with a thought"
+          onChange={(e) => setMsg(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer:coarse)').matches && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              start()
+            }
+          }}
+        />
+        <GlassButton
+          size="md"
+          material="tinted"
+          className="w-10 !px-0 bg-[#1a6cff] text-white"
+          aria-label="Start"
+          disabled={!msg.trim()}
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={start}
+          icon={<HugeiconsIcon icon={ArrowUp02Icon} />}
+        />
+      </footer>
+    </section>
+  )
+}
+
 /* ---------- the app ---------- */
 export default function App() {
   useStore()
@@ -431,7 +628,39 @@ export default function App() {
   const [scrolled, setScrolled] = useState(false)
   const [msg, setMsg] = useState(() => sessionStorage.getItem('timi.draft') ?? '')
   const [heading, setHeading] = useState(false)
+  const [view, setView] = useState<'home' | 'piece'>('home')
   const coarse = matchMedia('(pointer:coarse)').matches
+
+  const open = (id: string) => {
+    store.setCurrent(id)
+    scrollerRef.current!.scrollTop = 0
+    setScrolled(false)
+    setView('piece')
+    history.pushState({ timi: 'piece' }, '')
+  }
+  const goHome = () => {
+    editor?.endEdit()
+    editor?.release()
+    setReading(false)
+    setView('home')
+    // Let the slide finish before an empty piece disappears from the list.
+    setTimeout(() => store.prune(), 500)
+  }
+  const back = () => (history.state?.timi === 'piece' ? history.back() : goHome())
+  const startNew = (text?: string) => {
+    store.newDoc()
+    if (text) {
+      store.doc().blocks.push({ id: Math.random().toString(36).slice(2, 10), text })
+      store.save()
+    }
+    open(store.doc().id)
+    if (!text && !coarse) setTimeout(() => msgRef.current?.focus(), 450)
+  }
+  useEffect(() => {
+    const pop = () => goHome()
+    addEventListener('popstate', pop)
+    return () => removeEventListener('popstate', pop)
+  })
 
   useEffect(() => {
     const e = new Editor(listRef.current!, scrollerRef.current!, {
@@ -472,6 +701,7 @@ export default function App() {
     const k = (e: KeyboardEvent) => {
       const a = document.activeElement
       const typing = editor?.E || a === msgRef.current || (a as HTMLElement)?.id === 'title' || a?.tagName === 'TEXTAREA'
+      if (view !== 'piece') return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !typing) {
         e.preventDefault()
         undo()
@@ -479,7 +709,7 @@ export default function App() {
     }
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
-  }, [editor])
+  }, [editor, view])
 
   const send = () => {
     const t = msg.trim()
@@ -498,38 +728,36 @@ export default function App() {
 
   return (
     <>
-      <div className="backdrop" aria-hidden="true" />
-      <div className="weather" aria-hidden="true" />
+      <Home active={view === 'home'} onOpen={open} onNew={startNew} />
+      <section className={`screen piece ${view === 'piece' ? '' : 'away'}`} inert={view !== 'piece'} aria-label={d.title || 'Untitled'}>
+      <SkyLayers />
       <main id="scroller" ref={scrollerRef} onScroll={(e) => setScrolled((e.currentTarget as HTMLElement).scrollTop > 70)}>
         <div className="wrap">
           <section className="hero">
             <TitleField editor={editor} />
             <p className="stats">
-              {stats.blocks} block{stats.blocks === 1 ? '' : 's'} · {stats.words} words · about {stats.time}
+              {stats.blocks} fragment{stats.blocks === 1 ? '' : 's'} · {stats.words} words · about {stats.time}
               {stats.parked ? ` · ${stats.parked} parked` : ''}
             </p>
           </section>
-          <ul id="list" ref={listRef} aria-label="Blocks" />
+          <ul id="list" ref={listRef} aria-label="Fragments" />
         </div>
       </main>
       <div className="edge" aria-hidden="true" />
 
       <nav className="topbar">
-        <SpeechMenu />
-        <div className={`mini ${scrolled ? 'on' : ''}`} aria-hidden={!scrolled}>
-          <span className="panel">{d.title || 'Untitled speech'}</span>
-        </div>
-        <GlassButtonGroup size="lg" aria-label="Speech">
-          <GlassButtonGroupItem aria-label="Undo" onClick={undo}>
-            <HugeiconsIcon icon={Undo02Icon} />
-          </GlassButtonGroupItem>
-          <GlassButtonGroupItem aria-label="Read and rehearse" onClick={() => (editor?.endEdit(), setReading(true))}>
-            <HugeiconsIcon icon={BookOpen01Icon} />
+        <GlassButtonGroup size="lg" aria-label="Back">
+          <GlassButtonGroupItem aria-label="All pieces" onClick={back}>
+            <HugeiconsIcon icon={ArrowLeft01Icon} />
           </GlassButtonGroupItem>
         </GlassButtonGroup>
+        <div className={`mini ${scrolled ? 'on' : ''}`} aria-hidden={!scrolled}>
+          <span className="panel">{d.title || 'Untitled'}</span>
+        </div>
+        <PieceBar onRead={() => (editor?.endEdit(), setReading(true))} onDeleted={back} />
       </nav>
 
-      <footer id="composer" ref={composerRef} className="panel">
+      <footer id="composer" ref={composerRef} className="composer panel">
         <GlassButton
           size="md"
           material="tinted"
@@ -541,13 +769,13 @@ export default function App() {
           icon={<HugeiconsIcon icon={Heading01Icon} />}
         />
         <textarea
-          id="msg"
+          className="msg"
           ref={msgRef}
           rows={1}
           value={msg}
-          aria-label="New block"
+          aria-label="New fragment"
           autoComplete="off"
-          placeholder={heading ? 'Section heading' : 'Message to yourself'}
+          placeholder={heading ? 'Section heading' : 'Add a thought'}
           onChange={(e) => setMsg(e.target.value)}
           onFocus={() => editor?.endEdit()}
           onKeyDown={(e) => {
@@ -568,6 +796,7 @@ export default function App() {
           icon={<HugeiconsIcon icon={ArrowUp02Icon} />}
         />
       </footer>
+      </section>
 
       {held && editor && <ActionBar key={held.id} id={held.id} rect={held.rect} editor={editor} />}
       {reading && <ReadView onClose={() => setReading(false)} />}

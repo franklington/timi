@@ -135,12 +135,12 @@ export class Editor {
     if (!bl.length) {
       const e = document.createElement('li')
       e.className = 'empty'
-      e.innerHTML = '<b>Talk to yourself</b><span>Send each idea, line or story as its own message. Then shape the speech by moving, joining and splitting the bubbles.</span>'
+      e.innerHTML = '<b>Talk to yourself</b><span>Send each thought as its own fragment. Then shape the piece by moving, joining and splitting them.</span>'
       this.list.append(e)
     } else if (d.sample) {
       const h = document.createElement('li')
       h.className = 'hint'
-      h.textContent = 'A sample speech to play with. Tap a bubble to edit it, hold one to move it, pause it over another to join them.'
+      h.textContent = 'A sample piece to play with. Tap a fragment to edit it, hold one to move it, pause it over another to join them.'
       this.list.append(h)
     }
     for (const u of this.units()) {
@@ -464,7 +464,7 @@ export class Editor {
     }
     if (a === 'park') {
       b.p = !b.p
-      this.ui.toast(b.p ? 'Parked: kept, but left out of the speech' : 'Back in the speech', true)
+      this.ui.toast(b.p ? 'Parked: kept, but left out of the piece' : 'Back in the piece', true)
     }
     if (a === 'dup') {
       const c = { ...b, id: uid() }
