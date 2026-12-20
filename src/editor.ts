@@ -2,7 +2,7 @@
 // swipe, shake). Plain DOM on purpose: it runs at 60 fps under a finger and React would only get in
 // the way. The glass around it (action bar, menus, toasts) is React, told through `ui`.
 
-import { store, uid, words, dur, splitSentences, pauseOf, pauseLabel, type Block } from './store'
+import { store, uid, words, dur, splitSentences, pauseOf, pauseLabel, pauseSecs, splitMarks, markSecs, type Block } from './store'
 import { guessLang, t as say } from './i18n'
 import { GATHER, gatherPage } from '@/components/liquid-glass/glass-gather'
 
@@ -170,7 +170,8 @@ export class Editor {
       bb.tabIndex = 0
       const tx = document.createElement('span')
       tx.className = 'txt'
-      tx.textContent = b.text
+      if (b.h) tx.textContent = b.text
+      else showMarks(tx, b.text)
       const lg = guessLang(b.text)
       if (lg) tx.lang = lg
       if (b.h) {
@@ -219,7 +220,7 @@ export class Editor {
           if (!bl[j].p) {
             n++
             w += words(bl[j].text)
-            pause += pauseOf(bl[j].text)
+            pause += pauseSecs(bl[j].text)
           }
         li.querySelector('small')!.textContent = n ? `${n} · ${dur(w, pause)}` : say('empty', 'leer')
         return
@@ -294,6 +295,8 @@ export class Editor {
     if (!li) return
     const el = li.querySelector<HTMLElement>('.txt')!
     store.snap()
+    // Plain text while it is written: the marks are drawn again when it is done.
+    if (el.querySelector('.pm')) el.textContent = store.blk(id)!.text
     this.E = { id, el, orig: store.blk(id)!.text }
     li.classList.add('editing')
     el.contentEditable = PO ? 'plaintext-only' : 'true'
@@ -340,7 +343,9 @@ export class Editor {
       return
     }
     b.text = t
-    if (el.textContent !== t) el.textContent = t
+    if (b.h) {
+      if (el.textContent !== t) el.textContent = t
+    } else showMarks(el, t)
     const lg = guessLang(t)
     if (lg) el.lang = lg
     else el.removeAttribute('lang')
@@ -1099,6 +1104,26 @@ export class Editor {
       }
       this.settle(p.id, anchor)
     }, T.drop * 0.7)
+  }
+}
+
+/** Puts the text in, with its pause marks (/ // ///) drawn as marks. */
+function showMarks(el: HTMLElement, text: string) {
+  const runs = splitMarks(text)
+  if (!runs.some(([, n]) => n)) {
+    if (el.textContent !== text || el.childElementCount) el.textContent = text
+    return
+  }
+  el.textContent = ''
+  for (const [s, n] of runs) {
+    if (!n) el.append(s)
+    else {
+      const m = document.createElement('span')
+      m.className = 'pm'
+      m.textContent = s
+      m.title = `${markSecs(n)} s`
+      el.append(m)
+    }
   }
 }
 

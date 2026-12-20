@@ -27,7 +27,7 @@ import { createConfirm, createDialogController, GlassDialog, GlassDialogClose, G
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 
 import { Editor } from './editor'
-import { store, splitSentences, words, dur, spoken, pauseOf, pauseLabel, type Block, type Doc } from './store'
+import { store, splitSentences, words, dur, spoken, pauseOf, pauseLabel, pauseSecs, splitMarks, markSecs, type Block, type Doc } from './store'
 import { versions } from './versions'
 import { marks, related, search, terms, type Hit } from './search'
 import { asText, docx, fileName, saveFile } from './docx'
@@ -321,6 +321,7 @@ const GESTURES: [string, string][] = de
       ['Tippen', 'Das Fragment direkt bearbeiten.'],
       ['Return', 'Eine neue Zeile. Zweimal Return teilt das Fragment dort.'],
       ['Pause', 'In einem leeren Fragment ist jedes Return eine Sekunde Pause.'],
+      ['Schrägstriche', 'Pausenzeichen wie im Redemanuskript: / ein Atemzug (½ s), // eine Pause (2 s), /// eine lange (3 s). Mit Leerzeichen davor und danach.'],
       ['Löschtaste', 'Ganz am Anfang: mit dem Fragment darüber verbinden.'],
       ['Halten', 'Halten und loslassen: darüber erscheinen Aktionen.'],
       ['Halten und ziehen', 'Verschieben. Die anderen machen Platz.'],
@@ -335,6 +336,7 @@ const GESTURES: [string, string][] = de
       ['Tap', 'Edit the fragment where it is.'],
       ['Return', 'A new line. Return twice splits the fragment there.'],
       ['Pause', 'In an empty fragment, each Return is a second of pause.'],
+      ['Slashes', 'Pause marks, as in a speech script: / a breath (½ s), // a pause (2 s), /// a long one (3 s). With a space on each side.'],
       ['Backspace', 'At the very start: join it to the one above.'],
       ['Hold', 'Hold, then let go: its actions appear above it.'],
       ['Hold and drag', 'Move it. The others make room.'],
@@ -449,7 +451,7 @@ function ActionBar({ id, rect, editor }: { id: string; rect: DOMRect; editor: Ed
 function ReadView({ onClose }: { onClose: () => void }) {
   const d = store.doc()
   const w = d.blocks.filter(spoken).reduce((a, b) => a + words(b.text), 0)
-  const pause = d.blocks.filter(spoken).reduce((a, b) => a + pauseOf(b.text), 0)
+  const pause = d.blocks.filter(spoken).reduce((a, b) => a + pauseSecs(b.text), 0)
   const [ms, setMs] = useState(0)
   const [run, setRun] = useState(false)
   useEffect(() => {
@@ -501,7 +503,15 @@ function ReadView({ onClose }: { onClose: () => void }) {
             </p>
           ) : (
             <p key={b.id} lang={guessLang(b.text)} className="mt-0 mb-4 text-[20px] leading-[1.6] whitespace-pre-wrap hyphens-auto">
-              {b.text}
+              {splitMarks(b.text).map(([x, k], j) =>
+                k ? (
+                  <span key={j} className={`read-mark m${k}`} title={`${markSecs(k)} s`}>
+                    {x}
+                  </span>
+                ) : (
+                  x
+                ),
+              )}
             </p>
           ),
         )}
@@ -816,7 +826,8 @@ function useFinder(msg: string, docId: string, onPick: (h: Hit) => void) {
     </div>
   ) : null
   /** What sending writes: // at the start stands for one slash. */
-  const literal = (text: string) => text.replace(/^\/\//, '/')
+  // A leading // writes a slash (//etc → /etc); "// " with a space is a pause mark and stays.
+  const literal = (text: string) => text.replace(/^\/\/(?=\S)/, '/')
   return { open, picking: open && items.length > 0, menu, onKey, literal }
 }
 

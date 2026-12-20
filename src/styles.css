@@ -2028,3 +2028,25 @@ li.doomed .b {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+
+/* Pause marks (/ // ///) in a fragment: there, but quieter than the words. */
+.b .pm {
+  font-weight: 700;
+  opacity: 0.55;
+  letter-spacing: 0.08em;
+}
+li.p .b .pm {
+  opacity: 0.7;
+}
+/* In Read & rehearse they are a reading aid: clear, in blue, with room around a longer one. */
+.read-mark {
+  font-weight: 800;
+  color: var(--blue);
+  letter-spacing: 0.1em;
+}
+.read-mark.m2 {
+  padding: 0 0.2em;
+}
+.read-mark.m3 {
+  padding: 0 0.35em;
+}

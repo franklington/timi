@@ -11,14 +11,42 @@ const KEY = 'speechblocks.v1'
 export const WPM = 130
 
 export const uid = () => Math.random().toString(36).slice(2, 10)
-export const words = (s: string) => (s.match(/\S+/g) || []).length
+/**
+ * Pause marks, the way speakers mark a script: / a breath (½ s), // a pause (2 s), /// a long
+ * one (3 s). Only a slash standing alone counts, so and/or, 24/7 and links stay text.
+ */
+const MARK = /(^|\s)(\/{1,3})(?=\s|$)/g
+const MARK_S = [0, 0.5, 2, 3]
+export const isMark = (w: string) => /^\/{1,3}$/.test(w)
+export const marksOf = (text: string) => {
+  let s = 0
+  for (const m of text.matchAll(MARK)) s += MARK_S[m[2].length]
+  return s
+}
+/** The text in runs: [text, 0] and [slashes, how many]. */
+export function splitMarks(text: string): [string, number][] {
+  const out: [string, number][] = []
+  let last = 0
+  for (const m of text.matchAll(MARK)) {
+    const at = m.index! + m[1].length
+    if (at > last) out.push([text.slice(last, at), 0])
+    out.push([m[2], m[2].length])
+    last = at + m[2].length
+  }
+  if (last < text.length) out.push([text.slice(last), 0])
+  return out
+}
+export const markSecs = (n: number) => MARK_S[n]
+export const words = (s: string) => (s.match(/\S+/g) || []).filter((w) => !isMark(w)).length
 export const spoken = (b: Block) => !b.h && !b.p
 /** A fragment of nothing but line breaks is a pause: a second for each break. */
 export const pauseOf = (text: string) => (!text.trim() && text.includes('\n') ? text.split('\n').length - 1 : 0)
 export const pauseLabel = (n: number) => `${t('Pause', 'Pause')} · ${n} s`
+/** Seconds of silence in a fragment: a pause fragment's, or its pause marks'. */
+export const pauseSecs = (text: string) => pauseOf(text) + marksOf(text)
 /** How long words (and pauses, in seconds) take to say. */
 export const dur = (w: number, pause = 0) => {
-  const s = Math.round((w / WPM) * 60) + pause
+  const s = Math.round((w / WPM) * 60 + pause)
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`
 }
 export const splitSentences = (t: string) =>
@@ -227,7 +255,7 @@ export const store = {
   stats(d: Doc = store.doc()) {
     const sp = d.blocks.filter(spoken)
     const w = sp.reduce((a, b) => a + words(b.text), 0)
-    const pause = sp.reduce((a, b) => a + pauseOf(b.text), 0)
+    const pause = sp.reduce((a, b) => a + pauseSecs(b.text), 0)
     return { blocks: sp.length, words: w, pause, parked: d.blocks.filter((b) => b.p).length, time: dur(w, pause) }
   },
   emit() {
