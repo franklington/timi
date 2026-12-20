@@ -20,7 +20,8 @@ import { store, type Doc } from './store'
 import { merge, sameDocs } from './merge'
 import { versions } from './versions'
 
-export const RELAY: string = (import.meta.env.VITE_SYNC_URL || '').replace(/\/$/, '')
+// The relay only ever sees sealed boxes, so its address is no secret. A build can point elsewhere.
+export const RELAY: string = (import.meta.env.VITE_SYNC_URL || 'https://timi-sync.zawodsky.cc').replace(/\/$/, '')
 const CFG = 'timi.sync'
 const BASE = 'timi.sync.base'
 const te = new TextEncoder()
