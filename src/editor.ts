@@ -6,6 +6,9 @@ import { store, uid, words, dur, splitSentences, type Block } from './store'
 import { guessLang, t as say } from './i18n'
 
 /** Timings in ms and distances in px, tuned to feel like iOS. */
+/** When a parked bubble changes its look (ms after the toast): as the page, leant in towards the toast, is let go and ripples (the kit's LEAD 48 + GATHER.in 360). */
+const PARK_AT = 400
+
 export const T = { pressIn: 90, lift: 380, tapSlop: 10, dragSlop: 7, mouseSlop: 4, mergeDwell: 420, mergeJitter: 16, swipe: 78, drop: 440, join: 260 }
 
 export type EditorUI = {
@@ -487,14 +490,26 @@ export class Editor {
     if (i < 0) return
     const b = bl[i]
     if (a === 'park' && !settled) {
-      // The bubble changes its look in place first (blue to parked, or back), and only then
-      // is the change saved and the list redrawn, already looking the way it ends.
+      // Parking is told at once: the change is saved and the toast comes, and the page leans
+      // in towards it. The bubble changes its look (blue to parked, or back) as the page is let
+      // go and the ripple runs out over it, and is never redrawn, so nothing blinks after.
       const li = this.liOf(id)
       if (li && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        li.classList.toggle('p', !b.p)
-        li.querySelector<HTMLElement>('.b')!.classList.add('restyling')
+        store.snap()
+        b.p = !b.p
+        this.save()
+        this.ui.toast(b.p ? say('Parked: kept, but left out of the piece', 'Geparkt: bleibt, zählt aber nicht zum Text') : say('Back in the piece', 'Wieder im Text'), true)
         buzz(6)
-        setTimeout(() => this.act('park', id, true), 460)
+        const parked = b.p
+        setTimeout(() => {
+          // An undo in the meantime has already redrawn the list.
+          if (!li.isConnected || store.blk(id)?.p !== parked) return
+          const bb = li.querySelector<HTMLElement>('.b')!
+          bb.classList.add('restyling')
+          li.classList.toggle('p', parked)
+          this.meta()
+          setTimeout(() => bb.classList.remove('restyling'), 520)
+        }, PARK_AT)
         return
       }
     }

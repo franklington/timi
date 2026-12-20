@@ -450,7 +450,7 @@ li.p .b::after,
   }
 }
 li.p .b::after {
-  content: ' · parked';
+  content: var(--parked-label, ' · parked');
   font-size: 13px;
   font-weight: 600;
   color: var(--amber);

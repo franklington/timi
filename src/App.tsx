@@ -1246,8 +1246,7 @@ export default function App() {
       {reading && <ReadView onClose={() => setReading(false)} />}
       {timing && <Versions onClose={() => setTiming(false)} />}
       <Dialogs />
-      {/* gather off: the page stays still when a toast comes, it doesn’t lean in and ripple. */}
-      <GlassToaster side="top" align="center" title="Timi" gather={false} />
+      <GlassToaster side="top" align="center" title="Timi" />
     </>
   )
 }
