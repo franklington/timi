@@ -330,7 +330,7 @@ export class Editor {
       const i = store.idx(id)
       const b = bl[i]
       const txt = el.textContent!
-      const off = this.caretOff(el)
+      let off = this.caretOff(el)
       const sel = !getSelection()!.isCollapsed
       if (e.key === 'Enter' && e.shiftKey && !b.h) {
         e.preventDefault()
@@ -338,12 +338,23 @@ export class Editor {
         return
       }
       if (e.key === 'Enter' && !e.isComposing) {
-        e.preventDefault()
-        if (!txt.trim()) {
+        if (!txt.trim() || b.h) {
+          // An empty fragment, or a heading: Return finishes.
+          e.preventDefault()
           el.blur()
           return
         }
-        // Return splits the bubble at the cursor.
+        if (txt[off - 1] !== '\n' || sel) {
+          // One Return is a new line inside the fragment, as in any text.
+          if (!PO) {
+            e.preventDefault()
+            document.execCommand('insertText', false, '\n')
+          }
+          return
+        }
+        // Return on an empty line (twice in a row) splits the fragment there.
+        e.preventDefault()
+        off -= 1
         const before = txt.slice(0, off).trimEnd()
         const after = txt.slice(off).trimStart()
         const nb: Block = { id: uid(), text: after }
@@ -728,10 +739,41 @@ export class Editor {
     }
   }
 
+  /**
+   * While sorting a long piece, every fragment shrinks to one line, its first words and its last,
+   * so more of the piece fits on the screen. The lifted fragment stays under the finger.
+   */
+  private shrinkAll(p: NonNullable<Editor['P']>) {
+    const long = this.list.scrollHeight > this.scroller.clientHeight * 1.05
+    const tall = p.li.offsetHeight > Math.min(160, innerHeight * 0.25)
+    if (!long && !tall) return false
+    for (const li of this.lis()) {
+      const b = store.blk(li.dataset.id!)
+      if (b && !b.h) {
+        const [a, z] = ends(b.text)
+        const bb = li.querySelector('.b')!
+        bb.setAttribute('data-a', a)
+        bb.setAttribute('data-z', z)
+      }
+    }
+    this.list.classList.add('sorting')
+    const r = p.li.getBoundingClientRect()
+    this.scroller.scrollTop += r.top + r.height / 2 - p.cy
+    return true
+  }
+  /** Back to full fragments, keeping the one just dropped where it is on the screen. */
+  private settle(id: string, anchor: number) {
+    const was = this.list.classList.contains('sorting')
+    this.list.classList.remove('sorting')
+    this.render()
+    const li = was && this.liOf(id)
+    if (li) this.scroller.scrollTop += li.getBoundingClientRect().top - anchor
+  }
+
   private beginDrag() {
     const p = this.P!
     p.drag = true
-    if (p.li.offsetHeight > Math.min(200, innerHeight * 0.3)) p.li.classList.add('compact')
+    if (!this.shrinkAll(p) && p.li.offsetHeight > Math.min(200, innerHeight * 0.3)) p.li.classList.add('compact')
     p.items = this.lis()
     p.d = p.items.indexOf(p.li)
     p.t = p.d
@@ -848,6 +890,7 @@ export class Editor {
       p.li.style.opacity = '0'
       buzz([8, 40, 12])
       setTimeout(() => {
+        const anchor = tgt.getBoundingClientRect().top
         this.P = null
         store.snap()
         const bl = store.doc().blocks
@@ -858,7 +901,7 @@ export class Editor {
         bl.splice(store.idx(a.id), 1)
         this.joined = b.id
         this.save()
-        this.render()
+        this.settle(b.id, anchor)
         this.ui.toast('Joined', true)
       }, T.join)
       return
@@ -870,6 +913,7 @@ export class Editor {
     p.li.style.transform = `translateY(${fin}px)`
     buzz(8)
     setTimeout(() => {
+      const anchor = p.li.getBoundingClientRect().top
       this.P = null
       if (t !== d) {
         store.snap()
@@ -878,7 +922,17 @@ export class Editor {
         us.splice(t, 0, u)
         this.commitUnits(us)
       }
-      this.render()
+      this.settle(p.id, anchor)
     }, T.drop * 0.7)
   }
+}
+
+/**
+ * A fragment's beginning and its last words. While sorting, the beginning is cut short to fit
+ * one line and the last words always show: "Story: the camping trip wh… slept in the car."
+ */
+function ends(text: string): [string, string] {
+  const w = text.trim().split(/\s+/)
+  if (w.length <= 6) return [w.join(' '), '']
+  return [w.slice(0, -3).join(' '), w.slice(-3).join(' ')]
 }

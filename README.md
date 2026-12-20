@@ -2,7 +2,7 @@
 
 Write the way you text yourself, then shape it by moving the bubbles: a speech, a toast, an essay, a poem, a talk.
 
-Each thought you send is a fragment; together they make a piece. Hold a fragment to move it, pause it over another to join them, press Return inside one to split it, and swipe to delete or to park an idea for later. Read mode shows the speech as text, with a rehearsal timer, and saves it as a Word file.
+Each thought you send is a fragment; together they make a piece. Hold a fragment to move it, pause it over another to join them, press Return twice inside one to split it, and swipe to delete or to park an idea for later. Read mode shows the piece as text, with a rehearsal timer, and saves it as a Word file.
 
 **Private by design.** Timi has no server and no account. Everything you write is kept in your browser's local storage on your device and never leave it, unless you copy a backup or export a file yourself.
 

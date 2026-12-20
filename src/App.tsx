@@ -202,7 +202,7 @@ function Dialogs() {
 
 const GESTURES: [string, string][] = [
   ['Tap', 'Edit the fragment where it is.'],
-  ['Return', 'Split it at the cursor. In an empty fragment, finish.'],
+  ['Return', 'A new line. Return twice splits the fragment there.'],
   ['Backspace', 'At the very start: join it to the one above.'],
   ['Hold', 'Lift it: actions appear above it.'],
   ['Hold and drag', 'Move it. The others make room.'],
@@ -225,11 +225,16 @@ function ActionBar({ id, rect, editor }: { id: string; rect: DOMRect; editor: Ed
     if (!el) return
     const w = el.offsetWidth
     const h = el.offsetHeight
-    const vh = visualViewport ? visualViewport.height : innerHeight
+    // With the keyboard open, Safari shifts what you see by the visual viewport's offset.
+    const vv = visualViewport
+    const vTop = vv ? vv.offsetTop : 0
+    const vh = vv ? vv.height : innerHeight
     const composer = document.getElementById('composer')?.offsetHeight ?? 70
+    const minTop = vTop + 76
+    const maxTop = vTop + vh - composer - h - 24
     let top = rect.top - h - 12
-    if (top < 76) top = rect.bottom + 12
-    top = Math.max(76, Math.min(vh - composer - h - 24, top))
+    if (top < minTop) top = rect.bottom + 12
+    top = Math.max(minTop, Math.min(maxTop, top))
     const anchor = b?.h ? rect.left + rect.width / 2 - w / 2 : rect.right - w
     setPos({ left: Math.max(10, Math.min(innerWidth - w - 10, anchor)), top })
   }, [rect, b?.h])

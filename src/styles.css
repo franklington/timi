@@ -83,16 +83,6 @@ textarea {
 /* The page behind everything: soft colour fields painted with radial gradients, which the
    glass can picture (it cannot see CSS filters). Their colours come from the time of day and,
    if switched on, the weather (src/sky.ts); they drift very slowly. */
-@property --dx {
-  syntax: '<percentage>';
-  inherits: true;
-  initial-value: 0%;
-}
-@property --dy {
-  syntax: '<percentage>';
-  inherits: true;
-  initial-value: 0%;
-}
 :root {
   --s1: #86c8ff;
   --s2: #ffc29e;
@@ -115,15 +105,16 @@ textarea {
   --o3: color-mix(in oklab, var(--s3) 30%, #05070c);
   --bg: color-mix(in oklab, var(--sbg) 4%, #05070c);
 }
+/* The layer is a little larger than the screen and slides on the GPU: no repainting. */
 .backdrop {
   position: absolute;
-  inset: 0;
+  inset: -6%;
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(60vmax 60vmax at calc(var(--x1) + var(--dx)) calc(var(--y1) + var(--dy)), color-mix(in srgb, var(--o1) 90%, transparent), transparent 70%),
-    radial-gradient(46vmax 46vmax at calc(var(--x2) - var(--dx)) calc(var(--y2) + var(--dy)), color-mix(in srgb, var(--o2) 80%, transparent), transparent 70%),
-    radial-gradient(52vmax 52vmax at calc(var(--x3) + var(--dy)) calc(var(--y3) - var(--dx)), color-mix(in srgb, var(--o3) 85%, transparent), transparent 70%),
+    radial-gradient(60vmax 60vmax at var(--x1) var(--y1), color-mix(in srgb, var(--o1) 90%, transparent), transparent 70%),
+    radial-gradient(46vmax 46vmax at var(--x2) var(--y2), color-mix(in srgb, var(--o2) 80%, transparent), transparent 70%),
+    radial-gradient(52vmax 52vmax at var(--x3) var(--y3), color-mix(in srgb, var(--o3) 85%, transparent), transparent 70%),
     var(--bg);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -133,18 +124,16 @@ textarea {
 }
 @keyframes drift {
   50% {
-    --dx: 5%;
-    --dy: -3%;
+    transform: translate3d(3%, -2%, 0);
   }
   to {
-    --dx: -3%;
-    --dy: 4%;
+    transform: translate3d(-2%, 3%, 0);
   }
 }
 /* Weather you can barely see: fine rain, or a few flakes, falling slowly. */
 .weather {
   position: absolute;
-  inset: 0;
+  inset: -240px 0 0 -60px;
   z-index: 0;
   pointer-events: none;
   opacity: 0;
@@ -172,12 +161,12 @@ textarea {
 }
 @keyframes fall {
   to {
-    background-position: -40px 200px;
+    transform: translate3d(-40px, 200px, 0);
   }
 }
 @keyframes fall-snow {
   to {
-    background-position: 20px 240px;
+    transform: translate3d(20px, 240px, 0);
   }
 }
 [data-weather='snow'] .weather {
@@ -339,6 +328,10 @@ textarea {
   background: linear-gradient(180deg, #3d86ff, #1463f3);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.33), 0 1px 2px rgba(10, 60, 180, 0.2);
   transition: transform 0.45s var(--spring), box-shadow 0.3s, opacity 0.2s, border-radius 0.2s;
+}
+li.lifted,
+li.dragging,
+li.shift {
   will-change: transform;
 }
 li:not(.gs) .b {
@@ -498,8 +491,6 @@ li.h .b {
   padding: 5px 16px 5px 5px;
   border-radius: 999px;
   background: var(--panel2);
-  -webkit-backdrop-filter: var(--sat);
-  backdrop-filter: var(--sat);
   border: 1px solid var(--rim);
   box-shadow: inset 0 1px 0 var(--hi), 0 4px 16px rgba(0, 0, 0, 0.08);
   caret-color: var(--blue);
@@ -832,4 +823,31 @@ li.compact .b {
 }
 .row.swiping .row-in {
   background: linear-gradient(var(--panel2), var(--panel2)), var(--bg);
+}
+
+/* Sorting a long piece: every fragment shrinks to one line. Its beginning is cut short and its
+   last words always show, so you can still tell fragments apart. */
+#list.sorting > li:not(.h) .b {
+  display: flex;
+  white-space: nowrap;
+}
+#list.sorting > li:not(.h) .txt {
+  display: none;
+}
+#list.sorting > li:not(.h) .b::before {
+  content: attr(data-a);
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#list.sorting > li:not(.h) .b::after {
+  content: attr(data-z);
+  flex: none;
+  padding-left: 0.3em;
+  font: inherit;
+  color: inherit;
+}
+#list.sorting > li.h {
+  margin: 10px 0 4px;
 }
