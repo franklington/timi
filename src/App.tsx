@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
   Add01Icon,
@@ -1009,6 +1010,7 @@ export default function App() {
   const [msg, setMsg] = useState(() => sessionStorage.getItem('timi.draft') ?? '')
   const [heading, setHeading] = useState(false)
   const [view, setView] = useState<'home' | 'piece'>('home')
+  const [still, setStill] = useState(false)
   const coarse = matchMedia('(pointer:coarse)').matches
 
   // While the screens slide, blurs pause: a moving blur is the costliest thing a phone can draw.
@@ -1106,7 +1108,13 @@ export default function App() {
     const e = new Editor(listRef.current!, scrollerRef.current!, {
       hold: (id, el) => setHeld({ id, rect: el.getBoundingClientRect() }),
       release: () => setHeld(null),
-      toast: (m, u) => (u ? toast(m, { action: { label: t('Undo', 'Widerrufen'), onAction: undo } }) : toast(m)),
+      toast: (m, u, still) => {
+        // A toast reads the toaster's setting as it arrives: switch the lean off just for this one.
+        if (still) flushSync(() => setStill(true))
+        if (u) toast(m, { action: { label: t('Undo', 'Widerrufen'), onAction: undo } })
+        else toast(m)
+        if (still) setTimeout(() => setStill(false), 150)
+      },
       bottomInset: () => (composerRef.current?.offsetHeight ?? 70) + 10 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb')) || 0),
     })
     setEditor(e)
@@ -1245,7 +1253,7 @@ export default function App() {
       {reading && <ReadView onClose={() => setReading(false)} />}
       {timing && <Versions onClose={() => setTiming(false)} />}
       <Dialogs />
-      <GlassToaster side="top" align="center" title="Timi" />
+      <GlassToaster side="top" align="center" title="Timi" gather={!still} />
     </>
   )
 }

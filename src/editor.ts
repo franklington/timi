@@ -4,10 +4,11 @@
 
 import { store, uid, words, dur, splitSentences, type Block } from './store'
 import { guessLang, t as say } from './i18n'
+import { GATHER, gatherPage } from '@/components/liquid-glass/glass-gather'
 
 /** Timings in ms and distances in px, tuned to feel like iOS. */
-/** When a parked bubble changes its look (ms after the toast): as the page, leant in towards the toast, is let go and ripples (the kit's LEAD 48 + GATHER.in 360). */
-const PARK_AT = 400
+/** When a parked bubble changes its look: as the page, leant in towards it, is let go and the ripple starts out from it. */
+const PARK_AT = GATHER.in
 
 export const T = { pressIn: 90, lift: 380, tapSlop: 10, dragSlop: 7, mouseSlop: 4, mergeDwell: 420, mergeJitter: 16, swipe: 78, drop: 440, join: 260 }
 
@@ -16,7 +17,8 @@ export type EditorUI = {
   hold: (id: string, el: HTMLElement) => void
   /** The bubble that was held is let go of, or something else started. */
   release: () => void
-  toast: (message: string, undoable?: boolean) => void
+  /** `still`: this toast doesn't move the page itself (something else already ripples it). */
+  toast: (message: string, undoable?: boolean, still?: boolean) => void
   /** Height of whatever covers the bottom of the list (the composer, the keyboard). */
   bottomInset: () => number
 }
@@ -498,7 +500,10 @@ export class Editor {
         store.snap()
         b.p = !b.p
         this.save()
-        this.ui.toast(b.p ? say('Parked: kept, but left out of the piece', 'Geparkt: bleibt, zählt aber nicht zum Text') : say('Back in the piece', 'Wieder im Text'), true)
+        // The page leans in towards the bubble itself and ripples out from it.
+        const r = li.querySelector('.b')!.getBoundingClientRect()
+        const rippled = gatherPage({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
+        this.ui.toast(b.p ? say('Parked: kept, but left out of the piece', 'Geparkt: bleibt, zählt aber nicht zum Text') : say('Back in the piece', 'Wieder im Text'), true, !!rippled)
         buzz(6)
         const parked = b.p
         setTimeout(() => {
@@ -509,7 +514,7 @@ export class Editor {
           li.classList.toggle('p', parked)
           this.meta()
           setTimeout(() => bb.classList.remove('restyling'), 520)
-        }, PARK_AT)
+        }, rippled ? PARK_AT : 0)
         return
       }
     }
