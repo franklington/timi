@@ -2,7 +2,7 @@
 // Nothing is sent anywhere; the speech never leaves the device.
 import { de, t } from './i18n'
 
-import { pauseLabel, pauseOf, type Doc } from './store'
+import { pauseLabel, pauseOf, splitRuns, type Doc } from './store'
 
 const CRC = (() => {
   const t = new Uint32Array(256)
@@ -64,11 +64,16 @@ function zip(files: { name: string; data: string }[]) {
 
 const xe = (t: string) =>
   t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
-const para = (t: string, style = '') =>
-  `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}<w:r>${t
+const run = (t: string, rpr = '') =>
+  `<w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ''}${t
     .split('\n')
     .map((x) => `<w:t xml:space="preserve">${xe(x)}</w:t>`)
-    .join('<w:br/>')}</w:r></w:p>`
+    .join('<w:br/>')}</w:r>`
+/** A paragraph; in spoken text, [directions] are set in grey italics, as scripts do. */
+const para = (t: string, style = '') =>
+  `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}${
+    style ? run(t) : splitRuns(t).map(([x, k]) => run(x, k < 0 ? '<w:i/><w:color w:val="767676"/>' : '')).join('')
+  }</w:p>`
 
 export function docx(d: Doc) {
   const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'

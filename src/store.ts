@@ -37,13 +37,32 @@ export function splitMarks(text: string): [string, number][] {
   return out
 }
 export const markSecs = (n: number) => MARK_S[n]
-export const words = (s: string) => (s.match(/\S+/g) || []).filter((w) => !isMark(w)).length
+/**
+ * Directions, as scripts write them: [raise glass], [look at Anna]. They are for the speaker,
+ * not the room, so they count neither as words nor as time.
+ */
+const DIR = /\[[^[\]\n]*\]/g
+export const said = (text: string) => text.replace(DIR, ' ')
+export const hasDir = (text: string) => /\[[^[\]\n]*\]/.test(text)
+/** The text in runs: [text, 0], [slashes, how many] and [direction, -1]. */
+export function splitRuns(text: string): [string, number][] {
+  const out: [string, number][] = []
+  let last = 0
+  for (const m of text.matchAll(DIR)) {
+    if (m.index! > last) out.push(...splitMarks(text.slice(last, m.index!)))
+    out.push([m[0], -1])
+    last = m.index! + m[0].length
+  }
+  if (last < text.length) out.push(...splitMarks(text.slice(last)))
+  return out
+}
+export const words = (s: string) => (said(s).match(/\S+/g) || []).filter((w) => !isMark(w)).length
 export const spoken = (b: Block) => !b.h && !b.p
 /** A fragment of nothing but line breaks is a pause: a second for each break. */
 export const pauseOf = (text: string) => (!text.trim() && text.includes('\n') ? text.split('\n').length - 1 : 0)
 export const pauseLabel = (n: number) => `${t('Pause', 'Pause')} · ${n} s`
 /** Seconds of silence in a fragment: a pause fragment's, or its pause marks'. */
-export const pauseSecs = (text: string) => pauseOf(text) + marksOf(text)
+export const pauseSecs = (text: string) => pauseOf(text) + marksOf(said(text))
 /** How long words (and pauses, in seconds) take to say. */
 export const dur = (w: number, pause = 0) => {
   const s = Math.round((w / WPM) * 60 + pause)

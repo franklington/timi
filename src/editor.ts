@@ -2,7 +2,7 @@
 // swipe, shake). Plain DOM on purpose: it runs at 60 fps under a finger and React would only get in
 // the way. The glass around it (action bar, menus, toasts) is React, told through `ui`.
 
-import { store, uid, words, dur, splitSentences, pauseOf, pauseLabel, pauseSecs, splitMarks, markSecs, type Block } from './store'
+import { store, uid, words, dur, splitSentences, pauseOf, pauseLabel, pauseSecs, splitRuns, markSecs, type Block } from './store'
 import { guessLang, t as say } from './i18n'
 import { GATHER, gatherPage } from '@/components/liquid-glass/glass-gather'
 
@@ -222,7 +222,7 @@ export class Editor {
             w += words(bl[j].text)
             pause += pauseSecs(bl[j].text)
           }
-        li.querySelector('small')!.textContent = n ? `${n} · ${dur(w, pause)}` : say('empty', 'leer')
+        li.querySelector('small')!.textContent = n ? dur(w, pause) : say('empty', 'leer')
         return
       }
       const solo = (x?: HTMLElement) => !x || x.classList.contains('h') || x.classList.contains('p') !== li.classList.contains('p')
@@ -296,7 +296,7 @@ export class Editor {
     const el = li.querySelector<HTMLElement>('.txt')!
     store.snap()
     // Plain text while it is written: the marks are drawn again when it is done.
-    if (el.querySelector('.pm')) el.textContent = store.blk(id)!.text
+    if (el.querySelector('.pm, .dir')) el.textContent = store.blk(id)!.text
     this.E = { id, el, orig: store.blk(id)!.text }
     li.classList.add('editing')
     el.contentEditable = PO ? 'plaintext-only' : 'true'
@@ -321,6 +321,24 @@ export class Editor {
     const top = 90
     if (r.bottom > bottom) this.scroller.scrollBy({ top: r.bottom - bottom, behavior: 'smooth' })
     else if (r.top < top) this.scroller.scrollBy({ top: r.top - top, behavior: 'smooth' })
+  }
+  /**
+   * Puts a [direction] in the fragment being edited: around the selected words, or an empty pair
+   * with the caret inside. Returns false when no fragment is being edited.
+   */
+  direct() {
+    if (!this.E) return false
+    const el = this.E.el
+    const s = getSelection()!
+    const inside = s.rangeCount && (el.contains(s.anchorNode) || s.anchorNode === el)
+    if (!inside) this.setCaret(el, plain(el).length)
+    const sel = getSelection()!.toString()
+    const at = this.caretOff(el)
+    const before = plain(el).slice(0, at)
+    const pad = before && !/\s$/.test(before) ? ' ' : ''
+    document.execCommand('insertText', false, `${pad}[${sel}]`)
+    if (!sel) this.setCaret(el, at + pad.length + 1)
+    return true
   }
   endEdit() {
     if (!this.E) return
@@ -1107,9 +1125,9 @@ export class Editor {
   }
 }
 
-/** Puts the text in, with its pause marks (/ // ///) drawn as marks. */
+/** Puts the text in, with its pause marks (/ // ///) and [directions] drawn as such. */
 function showMarks(el: HTMLElement, text: string) {
-  const runs = splitMarks(text)
+  const runs = splitRuns(text)
   if (!runs.some(([, n]) => n)) {
     if (el.textContent !== text || el.childElementCount) el.textContent = text
     return
@@ -1117,7 +1135,12 @@ function showMarks(el: HTMLElement, text: string) {
   el.textContent = ''
   for (const [s, n] of runs) {
     if (!n) el.append(s)
-    else {
+    else if (n < 0) {
+      const m = document.createElement('span')
+      m.className = 'dir'
+      m.textContent = s
+      el.append(m)
+    } else {
       const m = document.createElement('span')
       m.className = 'pm'
       m.textContent = s

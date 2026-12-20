@@ -12,7 +12,6 @@ function pick(): Lang {
 export const lang: Lang = pick()
 document.documentElement.lang = lang
 // The label CSS writes after a parked fragment.
-document.documentElement.style.setProperty('--parked-label', lang === 'de' ? "' · geparkt'" : "' · parked'")
 export const de = lang === 'de'
 
 export const t = (en: string, deText: string) => (de ? deText : en)

@@ -468,12 +468,6 @@ li.p .b::after,
     opacity: 0;
   }
 }
-li.p .b::after {
-  content: var(--parked-label, ' · parked');
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--amber);
-}
 /* Swipe actions */
 .sw {
   position: absolute;
@@ -859,8 +853,7 @@ li.compact .b {
 .row small {
   font-size: 12px;
   font-weight: 600;
-  color: var(--blue);
-  opacity: 0.85;
+  color: var(--mute);
 }
 .row-del {
   position: absolute;
@@ -2049,4 +2042,23 @@ li.p .b .pm {
 }
 .read-mark.m3 {
   padding: 0 0.35em;
+}
+
+/* Directions ([raise glass]): notes for the speaker, set apart from what is said. */
+.b .dir {
+  font-style: italic;
+  font-size: 0.88em;
+  opacity: 0.72;
+}
+.read-dir {
+  font-style: italic;
+  font-size: 0.8em;
+  color: #b25f00;
+}
+[data-theme='dark'] .read-dir {
+  color: #ffb340;
+}
+.no-cues .read-dir,
+.no-cues .cue-only {
+  display: none;
 }

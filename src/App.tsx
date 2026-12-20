@@ -10,6 +10,7 @@ import {
   Delete02Icon,
   FileExportIcon,
   Heading01Icon,
+  DramaIcon,
   ArrowLeft01Icon,
   ArrowRight01Icon,
   PencilEdit02Icon,
@@ -27,7 +28,7 @@ import { createConfirm, createDialogController, GlassDialog, GlassDialogClose, G
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 
 import { Editor } from './editor'
-import { store, splitSentences, words, dur, spoken, pauseOf, pauseLabel, pauseSecs, splitMarks, markSecs, type Block, type Doc } from './store'
+import { store, splitSentences, words, dur, spoken, pauseOf, pauseLabel, pauseSecs, splitRuns, hasDir, markSecs, type Block, type Doc } from './store'
 import { versions } from './versions'
 import { marks, related, search, terms, type Hit } from './search'
 import { asText, docx, fileName, saveFile } from './docx'
@@ -322,6 +323,7 @@ const GESTURES: [string, string][] = de
       ['Return', 'Eine neue Zeile. Zweimal Return teilt das Fragment dort.'],
       ['Pause', 'In einem leeren Fragment ist jedes Return eine Sekunde Pause.'],
       ['Schrägstriche', 'Pausenzeichen wie im Redemanuskript: / ein Atemzug (½ s), // eine Pause (2 s), /// eine lange (3 s). Mit Leerzeichen davor und danach.'],
+      ['[Regie]', 'Eckige Klammern sind Notizen für dich, nicht fürs Publikum: [lächeln], [Glas heben]. Sie zählen nicht mit. Die Masken-Taste neben H setzt sie ein.'],
       ['Löschtaste', 'Ganz am Anfang: mit dem Fragment darüber verbinden.'],
       ['Halten', 'Halten und loslassen: darüber erscheinen Aktionen.'],
       ['Halten und ziehen', 'Verschieben. Die anderen machen Platz.'],
@@ -337,6 +339,7 @@ const GESTURES: [string, string][] = de
       ['Return', 'A new line. Return twice splits the fragment there.'],
       ['Pause', 'In an empty fragment, each Return is a second of pause.'],
       ['Slashes', 'Pause marks, as in a speech script: / a breath (½ s), // a pause (2 s), /// a long one (3 s). With a space on each side.'],
+      ['[Directions]', 'Square brackets are notes to yourself, not words to say: [smile], [raise glass]. They don’t count towards the time. The masks button next to H puts them in.'],
       ['Backspace', 'At the very start: join it to the one above.'],
       ['Hold', 'Hold, then let go: its actions appear above it.'],
       ['Hold and drag', 'Move it. The others make room.'],
@@ -472,6 +475,13 @@ function ReadView({ onClose }: { onClose: () => void }) {
   }, [])
   const s = Math.floor(ms / 1000)
   const shown = d.blocks.filter((b) => !b.p)
+  const dirs = shown.some((b) => !b.h && hasDir(b.text))
+  const [cues, setCues] = useState(() => localStorage.getItem('timi.cues') !== 'off')
+  const toggleCues = () =>
+    setCues((c) => {
+      localStorage.setItem('timi.cues', c ? 'off' : 'on')
+      return !c
+    })
   return (
     <div className={`readview fixed inset-0 z-30 overflow-y-auto ${leaving ? 'leaving' : ''}`} role="dialog" aria-modal="true" aria-label={t(`Read ${d.title || UNTITLED}`, `${d.title || UNTITLED} lesen`)}>
       <div className="readbar">
@@ -479,6 +489,11 @@ function ReadView({ onClose }: { onClose: () => void }) {
           <HugeiconsIcon icon={Cancel01Icon} />
         </button>
         <div className="flex-1" />
+        {dirs && (
+          <button type="button" className="pill" aria-pressed={cues} onClick={toggleCues}>
+            <HugeiconsIcon icon={DramaIcon} /> {cues ? t('Hide directions', 'Anweisungen aus') : t('Show directions', 'Anweisungen an')}
+          </button>
+        )}
         <button type="button" className="pill icon" aria-label={t('Copy as text', 'Als Text kopieren')} onClick={() => void copyText(asText(d), t('Copied as text', 'Als Text kopiert'))}>
           <HugeiconsIcon icon={Copy01Icon} />
         </button>
@@ -486,7 +501,7 @@ function ReadView({ onClose }: { onClose: () => void }) {
           <HugeiconsIcon icon={FileExportIcon} /> Word
         </button>
       </div>
-      <article className="mx-auto max-w-[680px] px-6 pb-[calc(140px+env(safe-area-inset-bottom))]">
+      <article className={`mx-auto max-w-[680px] ${cues ? '' : 'no-cues'} px-6 pb-[calc(140px+env(safe-area-inset-bottom))]`}>
         <h1 className="m-0 font-round text-[34px] leading-[1.1] font-extrabold tracking-tight">{d.title || UNTITLED}</h1>
         <p className="mt-2 mb-8 text-[15px] text-[var(--mute)]">
           {t(`${w} words · aim for about ${dur(w, pause)}`, `${w} Wörter · etwa ${dur(w, pause)}`)}
@@ -502,9 +517,13 @@ function ReadView({ onClose }: { onClose: () => void }) {
               <span>{pauseLabel(pauseOf(b.text))}</span>
             </p>
           ) : (
-            <p key={b.id} lang={guessLang(b.text)} className="mt-0 mb-4 text-[20px] leading-[1.6] whitespace-pre-wrap hyphens-auto">
-              {splitMarks(b.text).map(([x, k], j) =>
-                k ? (
+            <p key={b.id} lang={guessLang(b.text)} className={`mt-0 mb-4 text-[20px] leading-[1.6] whitespace-pre-wrap hyphens-auto ${!words(b.text) && !pauseSecs(b.text) ? 'cue-only' : ''}`}>
+              {splitRuns(b.text).map(([x, k], j) =>
+                k < 0 ? (
+                  <span key={j} className="read-dir">
+                    {x}
+                  </span>
+                ) : k ? (
                   <span key={j} className={`read-mark m${k}`} title={`${markSecs(k)} s`}>
                     {x}
                   </span>
@@ -918,7 +937,7 @@ function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen(d.id))}
       tabIndex={0}
       role="link"
-      aria-label={`${d.title || UNTITLED}, ${n(st.blocks, 'fragment', 'fragments', 'Fragment', 'Fragmente')}, ${when(d.updated)}`}
+      aria-label={`${d.title || UNTITLED}, ${st.words || st.pause ? `${st.time}, ` : ''}${when(d.updated)}`}
     >
       <div className="row-in">
         <div className="row-top">
@@ -926,9 +945,7 @@ function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
           <time>{when(d.updated)}</time>
         </div>
         <p lang={first ? guessLang(first.text) : undefined}>{first ? first.text : t('Empty', 'Leer')}</p>
-        <small>
-          {n(st.blocks, 'fragment', 'fragments', 'Fragment', 'Fragmente')} · {t('about', 'etwa')} {st.time}
-        </small>
+        {(st.words > 0 || st.pause > 0) && <small>{st.time}</small>}
       </div>
       <span className="row-del" aria-hidden="true">
         <HugeiconsIcon icon={Delete02Icon} />
@@ -1272,6 +1289,26 @@ export default function App() {
     if (!keepText) setMsg(draftRef.current)
     draftRef.current = ''
   }
+  /** The direction button: into the fragment being edited, or else into the message field. */
+  const direct = () => {
+    if (editor?.direct()) return
+    const ta = msgRef.current
+    if (!ta) return
+    const focused = document.activeElement === ta
+    const a = focused ? ta.selectionStart : ta.value.length
+    const b = focused ? ta.selectionEnd : ta.value.length
+    const v = ta.value
+    const sel = v.slice(a, b)
+    const pad = a && !/\s/.test(v[a - 1]) ? ' ' : ''
+    const ins = `${pad}[${sel}]`
+    const next = v.slice(0, a) + ins + v.slice(b)
+    const caret = sel ? a + ins.length : a + pad.length + 1
+    // Straight into the field, so the caret is inside the brackets before the next key.
+    ta.value = next
+    ta.focus({ preventScroll: true })
+    ta.setSelectionRange(caret, caret)
+    setMsg(next)
+  }
   const send = () => {
     // Only line breaks, no words: a pause of a second per break.
     const pause = heading ? 0 : pauseOf(msg)
@@ -1315,8 +1352,13 @@ export default function App() {
           <section className="hero">
             <TitleField editor={editor} />
             <p className="stats">
-              {n(stats.blocks, 'fragment', 'fragments', 'Fragment', 'Fragmente')} · {n(stats.words, 'word', 'words', 'Wort', 'Wörter')} · {t('about', 'etwa')} {stats.time}
-              {stats.parked ? ` · ${t(`${stats.parked} parked`, `${stats.parked} geparkt`)}` : ''}
+              {[
+                stats.words || stats.pause ? stats.time : '',
+                stats.words ? n(stats.words, 'word', 'words', 'Wort', 'Wörter') : '',
+                stats.parked ? t(`${stats.parked} parked`, `${stats.parked} geparkt`) : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
           </section>
           <ul id="list" ref={listRef} aria-label={t('Fragments', 'Fragmente')} />
@@ -1336,6 +1378,9 @@ export default function App() {
         )}
         <button type="button" className="cbtn" aria-label={t('Send as section heading', 'Als Abschnittsüberschrift senden')} aria-pressed={heading} onPointerDown={(e) => e.preventDefault()} onClick={() => setHeading((h) => !h)}>
           <HugeiconsIcon icon={Heading01Icon} />
+        </button>
+        <button type="button" className="cbtn" aria-label={t('Add a direction, like [smile]', 'Regieanweisung einfügen, etwa [lächeln]')} title={t('Direction', 'Regieanweisung')} disabled={heading && !editor?.E} onPointerDown={(e) => e.preventDefault()} onClick={direct}>
+          <HugeiconsIcon icon={DramaIcon} />
         </button>
         <textarea
           className="msg"
