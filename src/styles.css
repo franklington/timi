@@ -181,7 +181,7 @@ textarea {
   }
 }
 
-/* A plain frosted surface: the composer, the mini title, the timer. Glass is kept for controls. */
+/* A plain frosted surface: the composer, the timer. Glass is kept for controls. */
 .panel {
   background: var(--panel);
   -webkit-backdrop-filter: var(--sat);
@@ -265,30 +265,22 @@ textarea {
 .topbar > * {
   pointer-events: auto;
 }
-.mini {
-  flex: 1;
-  display: flex;
-  justify-content: center;
+/* Scrolled down: the bar fades away and leaves the page to the text (opacity only, so the
+   glass is not redrawn on every frame). Scrolling up brings it back. */
+.topbar {
+  transition: opacity 0.25s ease, visibility 0s;
+}
+.topbar.tucked {
   opacity: 0;
-  transform: translateY(-6px) scale(0.96);
-  transition: opacity 0.25s, transform 0.4s var(--spring);
-  pointer-events: none;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0s 0.2s;
 }
-.mini.on {
-  opacity: 1;
-  transform: none;
+.edge {
+  transition: opacity 0.25s ease;
 }
-.mini span {
-  max-width: 100%;
-  padding: 9px 16px;
-  border-radius: 999px;
-  font-weight: 600;
-  font-size: 15px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+:has(> .topbar.tucked) > .edge {
+  opacity: 0.35;
 }
-
 /* ---------- bubbles ---------- */
 #list {
   list-style: none;
@@ -943,12 +935,6 @@ li.compact .b {
 .topbar.piece .for-home {
   opacity: 0;
   pointer-events: none;
-}
-.topbar .mini {
-  position: absolute;
-  left: 76px;
-  right: 76px;
-  top: 4px;
 }
 
 /* Composer buttons: plain, round, 40px. */

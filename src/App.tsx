@@ -850,7 +850,7 @@ function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
  * The welcome screen: every piece, newest first, and one field at the bottom. Typing in it
  * searches all of them at once; sending starts a new piece with what you typed.
  */
-function Home({ onOpen, onOpenAt, onNew, active, q, setQ, fieldRef, homeRef }: { onOpen: (id: string) => void; onOpenAt: (h: Hit) => void; onNew: (text?: string) => void; active: boolean; q: string; setQ: (q: string) => void; fieldRef: React.RefObject<HTMLTextAreaElement | null>; homeRef: React.RefObject<HTMLElement | null> }) {
+function Home({ onOpen, onOpenAt, onNew, active, q, setQ, fieldRef, homeRef, onScroll }: { onScroll: (e: React.UIEvent<HTMLElement>) => void;  onOpen: (id: string) => void; onOpenAt: (h: Hit) => void; onNew: (text?: string) => void; active: boolean; q: string; setQ: (q: string) => void; fieldRef: React.RefObject<HTMLTextAreaElement | null>; homeRef: React.RefObject<HTMLElement | null> }) {
   useStore()
   const docs = store.state.docs.filter((d) => d.blocks.length || d.title.trim()).sort((a, b) => b.updated - a.updated)
   // A new nudge each time you come back.
@@ -891,7 +891,7 @@ function Home({ onOpen, onOpenAt, onNew, active, q, setQ, fieldRef, homeRef }: {
   return (
     <section ref={homeRef} className={`screen home ${active ? '' : 'away'}`} inert={!active} aria-label={t('All pieces', 'Alle Texte')}>
       <SkyLayers />
-      <div className="scroll">
+      <div className="scroll" onScroll={onScroll}>
         <div className="wrap">
           {q.trim() ? (
             <Results q={q} onOpenAt={onOpenAt} onNew={start} />
@@ -945,7 +945,17 @@ export default function App() {
   const [held, setHeld] = useState<{ id: string; rect: DOMRect } | null>(null)
   const [reading, setReading] = useState(false)
   const [timing, setTiming] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
+  // Reading or writing further down, the top bar steps aside; scrolling back up brings it back.
+  const [tucked, setTucked] = useState(false)
+  const lastY = useRef(0)
+  const onScrolled = (e: React.UIEvent<HTMLElement>) => {
+    const y = e.currentTarget.scrollTop
+    const dy = y - lastY.current
+    lastY.current = y
+    if (y < 60) setTucked(false)
+    else if (dy > 6) setTucked(true)
+    else if (dy < -10) setTucked(false)
+  }
   const [msg, setMsg] = useState(() => sessionStorage.getItem('timi.draft') ?? '')
   const [heading, setHeading] = useState(false)
   const [view, setView] = useState<'home' | 'piece'>('home')
@@ -976,12 +986,15 @@ export default function App() {
     ready(pieceRef.current, msgRef.current)
     store.setCurrent(id)
     scrollerRef.current!.scrollTop = 0
-    setScrolled(false)
+    setTucked(false)
+    lastY.current = 0
     setView('piece')
     history.pushState({ timi: 'piece' }, '')
   }
   const goHome = () => {
     slide()
+    setTucked(false)
+    lastY.current = homeRef.current?.querySelector('.scroll')?.scrollTop ?? 0
     editor?.endEdit()
     editor?.release()
     setReading(false)
@@ -1114,10 +1127,10 @@ export default function App() {
 
   return (
     <>
-      <Home active={view === 'home'} onOpen={open} onOpenAt={openAt} onNew={startNew} q={q} setQ={setQ} fieldRef={fieldRef} homeRef={homeRef} />
+      <Home active={view === 'home'} onOpen={open} onOpenAt={openAt} onNew={startNew} q={q} setQ={setQ} fieldRef={fieldRef} homeRef={homeRef} onScroll={onScrolled} />
       <section ref={pieceRef} className={`screen piece ${view === 'piece' ? '' : 'away'}`} inert={view !== 'piece'} aria-label={d.title || UNTITLED}>
       <SkyLayers />
-      <main id="scroller" ref={scrollerRef} onScroll={(e) => setScrolled((e.currentTarget as HTMLElement).scrollTop > 70)}>
+      <main id="scroller" ref={scrollerRef} onScroll={onScrolled}>
         <div className="wrap">
           <section className="hero">
             <TitleField editor={editor} />
@@ -1165,16 +1178,13 @@ export default function App() {
       {/* One bar for both screens. It never moves: the screens slide underneath it, and its
           buttons cross-fade, so the glass is not redrawn on every frame of the slide. */}
       <div className="edge" aria-hidden="true" />
-      <nav className={`topbar ${view}`}>
+      <nav className={`topbar ${view} ${tucked ? 'tucked' : ''}`}>
         <div className="slot left" inert={view !== 'piece'}>
           <GlassButtonGroup size="lg" aria-label={t('Back', 'Zurück')} className={GLASS}>
             <GlassButtonGroupItem aria-label={t('All pieces', 'Alle Texte')} onClick={back}>
               <HugeiconsIcon icon={ArrowLeft01Icon} />
             </GlassButtonGroupItem>
           </GlassButtonGroup>
-        </div>
-        <div className={`mini ${scrolled && view === 'piece' ? 'on' : ''}`} aria-hidden={!scrolled || view !== 'piece'}>
-          <span className="panel">{d.title || UNTITLED}</span>
         </div>
         <div className="right">
           <div className="slot for-home" inert={view !== 'home'}>
