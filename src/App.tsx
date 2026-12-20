@@ -29,7 +29,7 @@ import { createConfirm, createDialogController, GlassDialog, GlassDialogClose, G
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 
 import { Editor } from './editor'
-import { store, splitSentences, words, dur, spoken, pauseOf, pauseLabel, pauseSecs, splitRuns, hasDir, markSecs, type Block, type Doc } from './store'
+import { store, splitSentences, words, dur, spoken, pauseOf, pauseLabel, pauseSecs, splitRuns, hasDir, said, markSecs, type Block, type Doc } from './store'
 import { versions } from './versions'
 import { marks, related, search, terms, type Hit } from './search'
 import { asText, docx, fileName, saveFile } from './docx'
@@ -945,7 +945,7 @@ function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
           <b>{d.title || UNTITLED}</b>
           <time>{when(d.updated)}</time>
         </div>
-        <p lang={first ? guessLang(first.text) : undefined}>{first ? first.text : t('Empty', 'Leer')}</p>
+        <p lang={first ? guessLang(first.text) : undefined}>{first ? said(first.text).replace(/\s+/g, ' ').trim() || first.text : t('Empty', 'Leer')}</p>
         {(st.words > 0 || st.pause > 0) && <small>{st.time}</small>}
       </div>
       <span className="row-del" aria-hidden="true">
