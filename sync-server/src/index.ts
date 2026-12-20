@@ -10,8 +10,8 @@
 //   GET    /m/:id        → 200 bytes + ETag: version, or 404
 //   PUT    /m/:id        If-Match: version (0 when new) → 200 + ETag, or 412 + ETag of the current one
 //   DELETE /m/:id        → 204, the mailbox is gone for every device
-//   PUT    /h/:hid/:a|b  a pairing handoff slot: ≤ 4 KB, written once, gone after 10 minutes
-//   GET    /h/:hid/:a|b  → 200 bytes, or 404
+//   PUT    /h/:hid/:a|b|c  a pairing handoff slot: ≤ 4 KB, written once, gone after 2 minutes
+//   GET    /h/:hid/:a|b|c  → 200 bytes, once: reading it empties it; or 404
 // Mailbox routes need `Authorization: Bearer <token>`.
 
 import { DurableObject } from 'cloudflare:workers'
@@ -26,7 +26,7 @@ interface Env {
 
 const MAX_BOX = 1_500_000
 const MAX_HANDOFF = 4096
-const HANDOFF_LIFE = 10 * 60e3
+const HANDOFF_LIFE = 2 * 60e3
 const ALLOWED = ['https://timi.zawodsky.cc', 'http://localhost:4173', 'http://localhost:5173', 'http://127.0.0.1:4173']
 
 const cors = (origin: string | null, env: Env) => {
@@ -49,7 +49,7 @@ export default {
     let name: string | null = null
     let m = url.pathname.match(/^\/m\/([0-9a-f]{32})$/)
     if (m) name = 'm:' + m[1]
-    else if ((m = url.pathname.match(/^\/h\/([0-9a-f]{32})\/[ab]$/))) name = 'h:' + m[1]
+    else if ((m = url.pathname.match(/^\/h\/([0-9a-f]{32})\/[abc]$/))) name = 'h:' + m[1]
     let res: Response
     const ip = req.headers.get('CF-Connecting-IP') || ''
     if (name && env.LIMIT && !(await env.LIMIT.limit({ key: ip })).success) res = new Response('Slow down\n', { status: 429, headers: { 'Retry-After': '60' } })
@@ -130,6 +130,10 @@ export class Mailbox extends DurableObject<Env> {
     const live = cur && Date.now() - cur.at < HANDOFF_LIFE
     if (req.method === 'GET') {
       if (!live) return new Response('Not yet\n', { status: 404 })
+      // Read once: whoever reads it first has it, and the other side notices it's gone.
+      // The row stays as a marker (no data), so the slot can't be written again.
+      this.sql.exec('UPDATE box SET data = NULL WHERE k = ?', slot)
+      if (!cur.data) return new Response('Gone\n', { status: 410 })
       return new Response(cur.data, { headers: { 'Content-Type': 'application/octet-stream' } })
     }
     if (req.method === 'PUT') {
@@ -144,6 +148,8 @@ export class Mailbox extends DurableObject<Env> {
   }
 
   async alarm() {
-    this.sql.exec("DELETE FROM box WHERE k IN ('a', 'b')")
+    this.sql.exec("DELETE FROM box WHERE k IN ('a', 'b', 'c') AND at <= ?", Date.now() - HANDOFF_LIFE)
+    const left = this.sql.exec<{ at: number }>("SELECT MIN(at) AS at FROM box WHERE k IN ('a', 'b', 'c')").toArray()[0]
+    if (left?.at) await this.ctx.storage.setAlarm(left.at + HANDOFF_LIFE)
   }
 }

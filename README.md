@@ -12,7 +12,7 @@ Each thought you send is a fragment; together they make a piece. Hold a fragment
 
 **Private by design.** Timi has no account. Everything you write is kept in your browser's local storage on your device. It leaves the device only when you copy a backup, export a file, or switch on sync, and then only encrypted.
 
-**Sync, end-to-end encrypted.** ⋯ → Sync devices. One device shows a code; your phone scans it (in Timi, not the camera app, since a home-screen app on iPhone keeps its own storage). From then on both devices keep the same pieces, even if only one is open at a time. Pair more devices the same way, from any device that already syncs.
+**Sync, end-to-end encrypted.** ⋯ → Sync devices. One device shows a code; your phone scans it (in Timi, not the camera app, since a home-screen app on iPhone keeps its own storage). From then on both devices keep the same pieces, even if only one is open at a time. Pair more devices the same way, from any device that already syncs. A computer never needs its camera: it can show a 12-character code to type instead. Before anything is shared, the device you add shows a 4-digit number and the other one asks you to confirm it; the code works once, for 2 minutes. The list of devices shows each one; removing one moves all others to a new key it never gets.
 
 - The devices share a random 256-bit secret. It travels only inside the QR code, never to a server.
 - Pieces are compressed, padded and sealed with AES-256-GCM on the device. The relay in between (a small Cloudflare Worker, in `sync-server/`) stores one sealed box per mailbox. It can't read it, and it can't tell one person's box from another's.
