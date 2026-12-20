@@ -215,12 +215,12 @@ export class Editor {
   /* ---------- editing in place ---------- */
   private caretOff(el: HTMLElement) {
     const s = getSelection()!
-    if (!s.rangeCount || (!el.contains(s.anchorNode) && s.anchorNode !== el)) return el.textContent!.length
+    if (!s.rangeCount || (!el.contains(s.anchorNode) && s.anchorNode !== el)) return plain(el).length
     const r = s.getRangeAt(0)
     const pre = document.createRange()
     pre.selectNodeContents(el)
     pre.setEnd(r.startContainer, r.startOffset)
-    return pre.toString().length
+    return plain(pre.cloneContents()).length
   }
   private setCaret(el: HTMLElement, off: number) {
     const r = document.createRange()
@@ -299,7 +299,7 @@ export class Editor {
     el.contentEditable = 'false'
     li?.classList.remove('editing')
     if (!b) return
-    const t = el.textContent!.trim()
+    const t = plain(el).trim()
     if (!t) {
       store.doc().blocks.splice(store.idx(id), 1)
       this.save()
@@ -329,7 +329,7 @@ export class Editor {
       const bl = store.doc().blocks
       const i = store.idx(id)
       const b = bl[i]
-      const txt = el.textContent!
+      const txt = plain(el)
       let off = this.caretOff(el)
       const sel = !getSelection()!.isCollapsed
       if (e.key === 'Enter' && e.shiftKey && !b.h) {
@@ -560,7 +560,7 @@ export class Editor {
           if (!this.E) return
           const b = store.blk(this.E.id)
           if (b) {
-            b.text = this.E.el.textContent!
+            b.text = plain(this.E.el)
             this.save()
             this.meta()
           }
@@ -935,4 +935,25 @@ function ends(text: string): [string, string] {
   const w = text.trim().split(/\s+/)
   if (w.length <= 6) return [w.join(' '), '']
   return [w.slice(0, -3).join(' '), w.slice(-3).join(' ')]
+}
+
+/**
+ * The text of an edited fragment, with its line breaks however the browser stored them:
+ * a newline, a <br> (Safari, sometimes) or a new <div> or <p> (older browsers).
+ */
+function plain(root: Node): string {
+  let out = ''
+  const walk = (n: Node) => {
+    if (n.nodeType === Node.TEXT_NODE) out += (n as Text).data
+    else if (n.nodeName === 'BR') out += '\n'
+    else {
+      const block = n.nodeName === 'DIV' || n.nodeName === 'P'
+      if (block && out && !out.endsWith('\n')) out += '\n'
+      n.childNodes.forEach(walk)
+    }
+  }
+  root.childNodes.forEach(walk)
+  // A lone trailing <br> is only the browser's placeholder for an empty last line.
+  if (root instanceof Element && root.lastChild?.nodeName === 'BR' && out.endsWith('\n\n')) out = out.slice(0, -1)
+  return out
 }

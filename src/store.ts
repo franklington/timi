@@ -1,3 +1,4 @@
+import { versions, type Version } from './versions'
 // Timi's data: every speech lives in this browser's localStorage and nowhere else.
 // The format is the same as the first prototype's, so its backups restore here.
 
@@ -50,14 +51,20 @@ function load(): State {
 }
 
 let S: State = load()
+// What every piece looked like when Timi opened: the first stop of its time machine.
+versions.note(S.docs, true)
 let undoStack: string[] = []
 let version = 0
 const listeners = new Set<() => void>()
 
+let noteTimer = 0
 const persist = () => {
   try {
     localStorage.setItem(KEY, JSON.stringify(S))
   } catch {}
+  // A moment after the changes stop, note a version of each piece that changed.
+  clearTimeout(noteTimer)
+  noteTimer = window.setTimeout(() => versions.note(S.docs), 1500)
 }
 
 export const store = {
@@ -101,6 +108,8 @@ export const store = {
     return true
   },
   setCurrent(id: string) {
+    const d = S.docs.find((x) => x.id === id)
+    if (d) versions.note([d], true)
     S.cur = id
     persist()
     store.emit()
@@ -112,6 +121,16 @@ export const store = {
     S.cur = d.id
     persist()
     store.emit()
+  },
+  /** Put a piece back the way it was in a version. Undo brings back what was there. */
+  restoreVersion(id: string, v: Version) {
+    const d = S.docs.find((x) => x.id === id)
+    if (!d) return
+    store.snap()
+    versions.note([d], true)
+    d.title = v.title
+    d.blocks = structuredClone(v.blocks)
+    store.save()
   },
   /** The sample piece, back again: to try the gestures on. Opens it if it is still there. */
   addSample() {

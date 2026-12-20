@@ -10,6 +10,7 @@ import {
   FileExportIcon,
   Heading01Icon,
   ArrowLeft01Icon,
+  ArrowRight01Icon,
   PencilEdit02Icon,
   MoreHorizontalIcon,
   PauseIcon,
@@ -25,7 +26,8 @@ import { createConfirm, createDialogController, GlassDialog, GlassDialogClose, G
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 
 import { Editor } from './editor'
-import { store, splitSentences, words, dur, spoken, type Doc } from './store'
+import { store, splitSentences, words, dur, spoken, type Block, type Doc } from './store'
+import { versions } from './versions'
 import { asText, docx, fileName, saveFile } from './docx'
 import { MOODS, sky, type MoodId } from './sky'
 
@@ -119,7 +121,7 @@ function HomeMenu({ onNew, onSample }: { onNew: () => void; onSample: () => void
 }
 
 /** Inside a piece: undo, read, and the piece's own actions. */
-function PieceBar({ onRead, onDeleted }: { onRead: () => void; onDeleted: () => void }) {
+function PieceBar({ onRead, onDeleted, onVersions }: { onRead: () => void; onDeleted: () => void; onVersions: () => void }) {
   const cur = store.doc()
   return (
     <GlassMenu tempo="quick">
@@ -137,6 +139,8 @@ function PieceBar({ onRead, onDeleted }: { onRead: () => void; onDeleted: () => 
         </GlassMenuTrigger>
       </GlassButtonGroup>
       <GlassMenuContent align="end" className="w-64">
+        <GlassMenuItem onSelect={onVersions}>Versions</GlassMenuItem>
+        <GlassMenuSeparator />
         <GlassMenuItem onSelect={() => void exportWord()}>Save as Word</GlassMenuItem>
         <GlassMenuItem onSelect={() => void copyText(asText(store.doc()), 'Copied as text')}>Copy as text</GlassMenuItem>
         <GlassMenuItem onSelect={() => void helpDialog.open()}>Gestures</GlassMenuItem>
@@ -361,17 +365,17 @@ function ReadView({ onClose }: { onClose: () => void }) {
   const shown = d.blocks.filter((b) => !b.p)
   return (
     <div className={`readview fixed inset-0 z-30 overflow-y-auto ${leaving ? 'leaving' : ''}`} role="dialog" aria-modal="true" aria-label={`Read ${d.title || 'Untitled'}`}>
-      <div className="sticky top-0 z-10 flex items-center gap-2 px-3 pt-[calc(10px+env(safe-area-inset-top))] pb-3">
-        <GlassButton size="lg" material="tinted" className="w-12 !px-0" aria-label="Close" onClick={close} icon={<HugeiconsIcon icon={Cancel01Icon} />} />
+      <div className="readbar">
+        <button type="button" className="pill icon" aria-label="Close" onClick={close}>
+          <HugeiconsIcon icon={Cancel01Icon} />
+        </button>
         <div className="flex-1" />
-        <GlassButtonGroup size="lg" aria-label="Share">
-          <GlassButtonGroupItem aria-label="Copy as text" onClick={() => void copyText(asText(d), 'Copied as text')}>
-            <HugeiconsIcon icon={Copy01Icon} />
-          </GlassButtonGroupItem>
-          <GlassButtonGroupItem onClick={() => void exportWord()}>
-            <HugeiconsIcon icon={FileExportIcon} /> Word
-          </GlassButtonGroupItem>
-        </GlassButtonGroup>
+        <button type="button" className="pill icon" aria-label="Copy as text" onClick={() => void copyText(asText(d), 'Copied as text')}>
+          <HugeiconsIcon icon={Copy01Icon} />
+        </button>
+        <button type="button" className="pill" onClick={() => void exportWord()}>
+          <HugeiconsIcon icon={FileExportIcon} /> Word
+        </button>
       </div>
       <article className="mx-auto max-w-[680px] px-6 pb-[calc(140px+env(safe-area-inset-bottom))]">
         <h1 className="m-0 font-round text-[34px] leading-[1.1] font-extrabold tracking-tight">{d.title || 'Untitled'}</h1>
@@ -397,22 +401,136 @@ function ReadView({ onClose }: { onClose: () => void }) {
             {Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}
           </span>
           <span className="text-[13px] text-[var(--mute)]">of ≈{dur(w)}</span>
-          <GlassButton
-            size="md"
-            material="tinted"
-            className="bg-[#1a6cff] text-white"
-            icon={<HugeiconsIcon icon={run ? PauseIcon : PlayIcon} />}
-            iconPosition="start"
-            onClick={() => setRun((r) => !r)}
-          >
+          <button type="button" className="pill blue" onClick={() => setRun((r) => !r)}>
+            <HugeiconsIcon icon={run ? PauseIcon : PlayIcon} />
             {run ? 'Pause' : ms ? 'Resume' : 'Rehearse'}
-          </GlassButton>
+          </button>
           {ms > 0 && !run && (
-            <GlassButton size="md" material="tinted" onClick={() => setMs(0)}>
+            <button type="button" className="pill" onClick={() => setMs(0)}>
               Reset
-            </GlassButton>
+            </button>
           )}
         </div>
+      </div>
+    </div>
+  )
+}
+
+/* ---------- versions: a time machine for the piece ---------- */
+function stamp(t: number) {
+  const d = new Date(t)
+  const now = new Date()
+  const days = Math.round((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 864e5)
+  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  if (days === 0) return `Today, ${time}`
+  if (days === 1) return `Yesterday, ${time}`
+  if (days < 7) return `${d.toLocaleDateString(undefined, { weekday: 'long' })}, ${time}`
+  return `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) })}, ${time}`
+}
+
+function Versions({ onClose }: { onClose: () => void }) {
+  const d = store.doc()
+  const list = versions.of(d.id)
+  const sig = (bl: Block[]) => JSON.stringify(bl.map((b) => [b.text, b.h, b.p]))
+  // Every version that differs from what is there now, and Now itself at the end.
+  const stops = [...list.filter((v) => sig(v.blocks) !== sig(d.blocks) || v.title !== d.title), { t: Date.now(), title: d.title, blocks: d.blocks, now: true as const }]
+  const [i, setI] = useState(Math.max(0, stops.length - 2))
+  const [dir, setDir] = useState<'back' | 'fwd'>('back')
+  const [leaving, setLeaving] = useState(false)
+  const v = stops[i]
+  const isNow = 'now' in v
+  const nowTexts = new Set(d.blocks.map((b) => b.text))
+  const thenTexts = new Set(v.blocks.map((b) => b.text))
+  const gone = v.blocks.filter((b) => !nowTexts.has(b.text)).length
+  const added = d.blocks.filter((b) => !thenTexts.has(b.text)).length
+  const w = v.blocks.filter(spoken).reduce((a, b) => a + words(b.text), 0)
+  const close = () => {
+    setLeaving(true)
+    setTimeout(onClose, 280)
+  }
+  const go = (k: number) => {
+    const n = Math.max(0, Math.min(stops.length - 1, k))
+    if (n === i) return
+    setDir(n < i ? 'back' : 'fwd')
+    setI(n)
+  }
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close()
+      if (e.key === 'ArrowLeft') go(i - 1)
+      if (e.key === 'ArrowRight') go(i + 1)
+    }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  })
+  const restore = () => {
+    store.restoreVersion(d.id, v)
+    toast(`Back to ${stamp(v.t).toLowerCase().startsWith('today') ? 'the version from ' + stamp(v.t).slice(7) : stamp(v.t)}`, { action: { label: 'Undo', onAction: undo } })
+    close()
+  }
+  return (
+    <div className={`tm fixed inset-0 z-30 ${leaving ? 'leaving' : ''}`} role="dialog" aria-modal="true" aria-label="Versions">
+      <div className="readbar">
+        <button type="button" className="pill icon" aria-label="Close" onClick={close}>
+          <HugeiconsIcon icon={Cancel01Icon} />
+        </button>
+        <b className="tm-head">Versions</b>
+        <div className="w-10" />
+      </div>
+      <div className="tm-stage">
+        {i > 0 && <div className="tm-ghost g2" aria-hidden="true" />}
+        {i > 0 && <div className="tm-ghost g1" aria-hidden="true" />}
+        <article key={i} className={`tm-card ${dir}`} aria-live="polite">
+          <h2 className="tm-title">{v.title || 'Untitled'}</h2>
+          {!v.blocks.length && <p className="tm-empty">Empty</p>}
+          {v.blocks.map((b, k) =>
+            b.h ? (
+              <h3 key={k} className="tm-h">
+                {b.text}
+              </h3>
+            ) : (
+              <p key={k} className={`tm-f ${b.p ? 'parked' : ''} ${!isNow && !nowTexts.has(b.text) ? 'only' : ''}`}>
+                {b.text}
+              </p>
+            ),
+          )}
+        </article>
+      </div>
+      <div className="tm-foot panel">
+        <div className="tm-when">
+          <b>{isNow ? 'Now' : stamp(v.t)}</b>
+          <span>
+            {v.blocks.filter((b) => !b.h).length} fragments · {w} words
+            {!isNow && (gone || added) ? ` · ${gone ? `${gone} not in your text now` : ''}${gone && added ? ', ' : ''}${added ? `${added} added since` : ''}` : ''}
+          </span>
+        </div>
+        <div className="tm-scrub">
+          <button type="button" className="pill icon" aria-label="Earlier" disabled={i === 0} onClick={() => go(i - 1)}>
+            <HugeiconsIcon icon={ArrowLeft01Icon} />
+          </button>
+          <input
+            type="range"
+            className="tm-range"
+            min={0}
+            max={stops.length - 1}
+            step={1}
+            value={i}
+            aria-label="Point in time"
+            aria-valuetext={isNow ? 'Now' : stamp(v.t)}
+            onChange={(e) => go(Number(e.target.value))}
+            style={{ ['--p' as string]: `${stops.length > 1 ? (i / (stops.length - 1)) * 100 : 100}%` }}
+          />
+          <button type="button" className="pill icon" aria-label="Later" disabled={isNow} onClick={() => go(i + 1)}>
+            <HugeiconsIcon icon={ArrowRight01Icon} />
+          </button>
+        </div>
+        {stops.length < 2 ? (
+          <p className="tm-note">No earlier versions yet. They appear as you write: one for every pause in your edits, kept on this device.</p>
+        ) : (
+          <button type="button" className="pill blue wide" disabled={isNow} onClick={restore}>
+            {isNow ? 'This is your piece now' : 'Restore this version'}
+          </button>
+        )}
       </div>
     </div>
   )
@@ -646,6 +764,7 @@ export default function App() {
   const [editor, setEditor] = useState<Editor | null>(null)
   const [held, setHeld] = useState<{ id: string; rect: DOMRect } | null>(null)
   const [reading, setReading] = useState(false)
+  const [timing, setTiming] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [msg, setMsg] = useState(() => sessionStorage.getItem('timi.draft') ?? '')
   const [heading, setHeading] = useState(false)
@@ -672,6 +791,7 @@ export default function App() {
     editor?.endEdit()
     editor?.release()
     setReading(false)
+    setTiming(false)
     setView('home')
     // Let the slide finish before an empty piece disappears from the list.
     setTimeout(() => store.prune(), 500)
@@ -821,13 +941,14 @@ export default function App() {
             <HomeMenu onNew={() => startNew()} onSample={() => open(store.addSample())} />
           </div>
           <div className="slot for-piece" inert={view !== 'piece'}>
-            <PieceBar onRead={() => (editor?.endEdit(), setReading(true))} onDeleted={back} />
+            <PieceBar onRead={() => (editor?.endEdit(), setReading(true))} onDeleted={back} onVersions={() => (editor?.endEdit(), setTiming(true))} />
           </div>
         </div>
       </nav>
 
       {held && editor && <ActionBar key={held.id} id={held.id} rect={held.rect} editor={editor} />}
       {reading && <ReadView onClose={() => setReading(false)} />}
+      {timing && <Versions onClose={() => setTiming(false)} />}
       <Dialogs />
       <GlassToaster side="top" align="center" title="Timi" />
     </>
