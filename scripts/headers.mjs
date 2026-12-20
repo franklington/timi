@@ -28,6 +28,7 @@ const csp = (scripts, connect) =>
 // The app talks to its sync relay (sealed boxes only) and, if you switch the weather on, Open-Meteo.
 const relay = process.env.VITE_SYNC_URL ? new URL(process.env.VITE_SYNC_URL).origin : 'https://timi-sync.zawodsky.cc'
 const landing = csp(hashes('dist/index.html'), "'self'")
+const faq = csp(hashes('dist/faq/index.html'), "'self'")
 const app = csp(hashes('dist/app/index.html'), `'self' ${relay} https://api.open-meteo.com`)
 
 writeFileSync(
@@ -43,6 +44,10 @@ writeFileSync(
 
 /
   Content-Security-Policy: ${landing}
+  Cache-Control: public, max-age=300
+
+/faq/
+  Content-Security-Policy: ${faq}
   Cache-Control: public, max-age=300
 
 /app/

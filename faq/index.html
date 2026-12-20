@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Timi — privacy and safety, answered</title>
+    <meta name="description" content="Where Timi keeps your speeches, what sync can and can’t see, and how to keep your words safe." />
+    <meta property="og:title" content="Timi" />
+    <meta property="og:description" content="Write your speech one thought at a time." />
+    <meta name="theme-color" content="#eef2f9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#05070c" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <script>
+      ;(function () {
+        var m = matchMedia('(prefers-color-scheme: dark)')
+        var set = function () { document.documentElement.dataset.theme = m.matches ? 'dark' : 'light' }
+        set(); m.addEventListener('change', set)
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript><p style="padding:24px">Timi needs JavaScript. <a href="../app/">Open Timi</a></p></noscript>
+    <script type="module" src="/src/landing/faq-main.tsx"></script>
+  </body>
+</html>

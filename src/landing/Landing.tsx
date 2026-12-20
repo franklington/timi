@@ -15,6 +15,7 @@ const EN = {
   open: 'Open Timi',
   other: 'Deutsch',
   source: 'Source on GitHub',
+  faq: 'Privacy & FAQ',
   title: 'Toast for Anna & Tom',
   stats: '1 min 20 s · 168 words',
   h: ['Opening', '24 s'],
@@ -45,6 +46,7 @@ const DE: typeof EN = {
   open: 'Timi öffnen',
   other: 'English',
   source: 'Quellcode auf GitHub',
+  faq: 'Datenschutz & FAQ',
   title: 'Toast für Anna & Tom',
   stats: '1 min 20 s · 168 Wörter',
   h: ['Anfang', '24 s'],
@@ -229,6 +231,8 @@ export default function Landing() {
         <button type="button" lang={de ? 'en' : 'de'} onClick={() => setLang(de ? 'en' : 'de')}>
           {L.other}
         </button>
+        <span aria-hidden="true">·</span>
+        <a href="./faq/">{L.faq}</a>
         <span aria-hidden="true">·</span>
         <a href={SOURCE}>{L.source}</a>
       </footer>

@@ -6,7 +6,7 @@ export type BarProps = { app: string; openLabel: string; onTop: () => void }
 const Brand = forwardRef<HTMLAnchorElement, AnchorHTMLAttributes<HTMLAnchorElement> & { onTop: () => void }>(function Brand({ onTop, className = '', ...rest }, ref) {
   return (
     <a ref={ref} {...rest} href="#" className={`brand ${className}`} onClick={(e) => (e.preventDefault(), onTop())}>
-      <img src="./icon.svg" alt="" width={24} height={24} />
+      <img src="/icon.svg" alt="" width={24} height={24} />
       Timi
     </a>
   )

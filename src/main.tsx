@@ -3,8 +3,10 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import './styles.css'
 import { sky } from './sky'
+import { keepStorage } from './keep'
 
 sky.start()
+keepStorage()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

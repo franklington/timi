@@ -976,6 +976,9 @@ li.compact .b {
 }
 .sync-link {
   display: block;
+  width: fit-content;
+  text-align: center;
+  text-decoration: none;
   margin: 10px auto 0;
   padding: 4px 8px;
   border: 0;

@@ -395,6 +395,9 @@ export function SyncDialog() {
             : t('Keep your pieces on all your devices. They’re encrypted on this device before they leave it; the relay in between can’t read them. No account needed.', 'Hab deine Texte auf all deinen Geräten. Sie werden auf diesem Gerät verschlüsselt, bevor sie es verlassen; das Relay dazwischen kann sie nicht lesen. Ohne Konto.')}
         </GlassDialogDescription>
         <div className="sync-choices">{phone() ? [scan, show] : [show, scan]}</div>
+        <a className="sync-link" href="../faq/#sync" target="_blank" rel="noopener">
+          {t('How your data is protected', 'Wie deine Daten geschützt sind')}
+        </a>
         {s.on && s.devices.length > 0 && (
           <ul className="sync-devices" aria-label={t('Devices', 'Geräte')}>
             {s.devices.map((d) => (
