@@ -36,14 +36,14 @@ jobs:
       - run: npm ci
         working-directory: sync-server
       - name: Deploy the sync relay
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           workingDirectory: sync-server
           wranglerVersion: '4.176.0'
           command: deploy --config wrangler.toml
       - name: Deploy the site
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           wranglerVersion: '4.176.0'
