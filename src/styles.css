@@ -618,6 +618,13 @@ li.compact .b {
 }
 .msg::placeholder {
   color: var(--mute);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.msg:placeholder-shown {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .composer > button {
   flex: none;

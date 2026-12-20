@@ -884,8 +884,9 @@ function Home({ onOpen, onOpenAt, onNew, onSample, active, q, setQ }: { onOpen: 
   const ta = useRef<HTMLTextAreaElement>(null)
   useLayoutEffect(() => {
     const t = ta.current!
+    // Empty, it stays one line: Safari would otherwise grow it to fit a long placeholder.
     t.style.height = 'auto'
-    t.style.height = `${Math.min(t.scrollHeight + 2, innerHeight * 0.3)}px`
+    if (msg) t.style.height = `${Math.min(t.scrollHeight + 2, innerHeight * 0.3)}px`
   }, [msg])
   const start = () => {
     const t = msg.trim()
@@ -972,7 +973,7 @@ function Home({ onOpen, onOpenAt, onNew, onSample, active, q, setQ }: { onOpen: 
           value={msg}
           aria-label={t('Start a new piece', 'Neuen Text beginnen')}
           autoComplete="off"
-          placeholder={t('Or just start with a thought', 'Oder fang einfach mit einem Gedanken an')}
+          placeholder={t('Or just start writing', 'Oder einfach losschreiben')}
           lang={guessLang(msg)}
           onChange={(e) => setMsg(e.target.value)}
           onKeyDown={(e) => {
@@ -1130,7 +1131,7 @@ export default function App() {
   useLayoutEffect(() => {
     const t = msgRef.current!
     t.style.height = 'auto'
-    t.style.height = `${Math.min(t.scrollHeight + 2, innerHeight * 0.36)}px`
+    if (msg) t.style.height = `${Math.min(t.scrollHeight + 2, innerHeight * 0.36)}px`
     document.documentElement.style.setProperty('--fh', `${composerRef.current!.offsetHeight}px`)
     sessionStorage.setItem('timi.draft', msg)
   }, [msg])
@@ -1196,7 +1197,7 @@ export default function App() {
           value={msg}
           aria-label={t('New fragment', 'Neues Fragment')}
           autoComplete="off"
-          placeholder={heading ? t('Section heading', 'Abschnittsüberschrift') : (starter ?? t('Add a thought, or / to reuse one', 'Ein Gedanke – oder / für ein früheres Fragment'))}
+          placeholder={heading ? t('Section heading', 'Abschnittsüberschrift') : (starter ?? t('A thought, or / to reuse', 'Gedanke, oder / zum Wiederholen'))}
           lang={guessLang(msg)}
           onChange={(e) => setMsg(e.target.value)}
           onFocus={() => editor?.endEdit()}
