@@ -10,7 +10,15 @@ Each thought you send is a fragment; together they make a piece. Hold a fragment
 
 **Versions.** Every pause in your editing is kept as a version, so you can go back in time and restore a piece as it was.
 
-**Private by design.** Timi has no server and no account. Everything you write is kept in your browser's local storage on your device and never leaves it, unless you copy a backup or export a file yourself.
+**Private by design.** Timi has no account. Everything you write is kept in your browser's local storage on your device. It leaves the device only when you copy a backup, export a file, or switch on sync, and then only encrypted.
+
+**Sync, end-to-end encrypted.** ⋯ → Sync devices. One device shows a code; your phone scans it (in Timi, not the camera app, since a home-screen app on iPhone keeps its own storage). From then on both devices keep the same pieces, even if only one is open at a time. Pair more devices the same way, from any device that already syncs.
+
+- The devices share a random 256-bit secret. It travels only inside the QR code, never to a server.
+- Pieces are compressed, padded and sealed with AES-256-GCM on the device. The relay in between (a small Cloudflare Worker, in `sync-server/`) stores one sealed box per mailbox. It can't read it, and it can't tell one person's box from another's.
+- The relay only lets devices that hold the secret read or write the box; it keeps a hash of their token, not the token.
+- The first sync of a device merges: nothing is lost, and the sample piece counts once. After that, edits on different devices are joined fragment by fragment; deleting a piece deletes it everywhere, and Versions or Undo bring it back.
+- Lost a phone? On another device: Sync devices → Remove all devices. Every device stops syncing and keeps what it has; then pair yours again.
 
 ## Install it
 
@@ -22,6 +30,18 @@ Open the site, then:
 - **Windows:** Edge or Chrome → Install Timi (icon in the address bar).
 
 It works offline once it has been opened.
+
+## Switch on sync (once, for whoever hosts Timi)
+
+Sync needs the relay deployed once. It runs on Cloudflare's free plan.
+
+1. Make a free account at dash.cloudflare.com. Open **Workers & Pages** once, so it gives you a `workers.dev` subdomain.
+2. **My Profile → API Tokens → Create Token**, template **Edit Cloudflare Workers**, then Create. Copy the token.
+3. Copy your **Account ID** (Workers & Pages overview, right side).
+4. In this repository on GitHub: **Settings → Secrets and variables → Actions → New repository secret**: `CLOUDFLARE_API_TOKEN` with the token, and `CLOUDFLARE_ACCOUNT_ID` with the ID.
+5. **Actions → Deploy to GitHub Pages → Run workflow.** It deploys the relay, then builds Timi pointed at it.
+
+Testing locally: `cd sync-server && npm install && npm run dev`, then build Timi with `VITE_SYNC_URL=http://localhost:8787`. If the relay is hosted elsewhere, set its address as the repository variable `SYNC_URL` and add the site's origin to `ALLOWED` in `sync-server/src/index.ts`.
 
 ## Develop
 

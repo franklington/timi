@@ -33,6 +33,8 @@ import { marks, related, search, terms, type Hit } from './search'
 import { asText, docx, fileName, saveFile } from './docx'
 import { MOODS, sky, type MoodId } from './sky'
 import { de, guessLang, lang, n, setLang, t } from './i18n'
+import { openSync, SyncDialog, syncLine, useSync } from './SyncPanel'
+import { parsePair, sync } from './sync'
 
 const UNTITLED = t('Untitled', 'Ohne Titel')
 /** The glass controls: white glass by day, smoky glass on a dark page. */
@@ -90,6 +92,18 @@ function TiltItem() {
 }
 
 /** The welcome screen's menu: things about Timi as a whole. */
+/** Where the pieces are: on this device only, or synced. Tapping it opens Sync. */
+function SyncLine() {
+  const s = useSync()
+  return (
+    <p className={`private ${s.on ? 'synced' : ''}`}>
+      <button type="button" onClick={() => openSync()}>
+        {syncLine()}
+      </button>
+    </p>
+  )
+}
+
 function HomeMenu({ onNew, onSample }: { onNew: () => void; onSample: () => void }) {
   useSyncExternalStore(sky.subscribe, () => `${sky.mood()}${sky.tiltOn()}`)
   return (
@@ -107,6 +121,7 @@ function HomeMenu({ onNew, onSample }: { onNew: () => void; onSample: () => void
       <GlassMenuContent align="end" className="max-h-[80dvh] w-72 overflow-y-auto">
         <GlassMenuItem onSelect={onSample}>{t('Sample piece to try things on', 'Beispieltext zum Ausprobieren')}</GlassMenuItem>
         <GlassMenuItem onSelect={() => void helpDialog.open()}>{t('Gestures', 'Gesten')}</GlassMenuItem>
+        <GlassMenuItem onSelect={() => openSync()}>{t('Sync devices', 'Geräte abgleichen')}</GlassMenuItem>
         <GlassMenuItem onSelect={() => void backupDialog.open()}>{t('Backup and restore', 'Sichern und wiederherstellen')}</GlassMenuItem>
         <GlassMenuSeparator />
         <GlassMenuSub>
@@ -203,6 +218,8 @@ function Dialogs() {
           </GlassDialogFooter>
         </GlassDialogContent>
       </GlassDialog>
+
+      <SyncDialog />
 
       <GlassDialog controller={backupDialog}>
         <GlassDialogContent>
@@ -905,7 +922,7 @@ function Home({ onOpen, onOpenAt, onNew, active, q, setQ, fieldRef, homeRef, onS
               ))}
             </ul>
           )}
-          <p className="private">{t('Everything stays on this device.', 'Alles bleibt auf diesem Gerät.')}</p>
+          <SyncLine />
         </div>
       </div>
       <footer className="composer panel">
@@ -1072,10 +1089,19 @@ export default function App() {
       bottomInset: () => (composerRef.current?.offsetHeight ?? 70) + 10 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb')) || 0),
     })
     setEditor(e)
+    sync.setBusy(() => !!(e.E || e.P || e.held))
     return () => e.destroy()
   }, [])
 
   useEffect(() => sky.subscribe(() => sky.message && toast(sky.message)), [])
+
+  // Opened from a pairing link (the phone's camera, or a pasted link): ask, then join.
+  useEffect(() => {
+    const code = parsePair(location.hash)
+    if (!code) return
+    history.replaceState(history.state, '', location.pathname + location.search)
+    setTimeout(() => openSync(code), 300)
+  }, [])
 
   // Keep the composer right on top of the on-screen keyboard. Safari slides the whole page
   // up when a field near the bottom is focused (and when you drag with the keyboard up), which

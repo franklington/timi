@@ -880,6 +880,108 @@ li.compact .b {
   color: var(--mute);
   opacity: 0.8;
 }
+.private button {
+  font: inherit;
+  color: inherit;
+  padding: 6px 10px;
+  border-radius: 10px;
+}
+.private.synced button::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 7px 1px 0;
+  border-radius: 50%;
+  background: #34c759;
+}
+
+/* Sync devices */
+.qr {
+  width: min(240px, 62vw);
+  margin: 16px auto 4px;
+  padding: 10px;
+  border-radius: 18px;
+  background: #fff;
+}
+.qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.scan {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  margin-top: 14px;
+  border-radius: 18px;
+  background: #000;
+}
+.sync-note {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+  opacity: 0.75;
+}
+.sync-paste {
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgb(0 0 0 / 0.1);
+  background: rgb(255 255 255 / 0.5);
+  font-size: 16px;
+  color: inherit;
+  outline: none;
+}
+[data-theme='dark'] .sync-paste {
+  border-color: rgb(255 255 255 / 0.15);
+  background: rgb(0 0 0 / 0.2);
+}
+.sync-choices {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.sync-choice {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgb(0 0 0 / 0.05);
+  color: inherit;
+  font-size: 15px;
+}
+.sync-choice span {
+  font-size: 13px;
+  opacity: 0.65;
+}
+.sync-choice.main {
+  background: #0a84ff;
+  color: #fff;
+}
+.sync-choice.main span {
+  opacity: 0.85;
+}
+[data-theme='dark'] .sync-choice:not(.main) {
+  background: rgb(255 255 255 / 0.08);
+}
+.sync-more {
+  display: grid;
+  margin-top: 10px;
+}
+.sync-more button {
+  padding: 9px 2px;
+  text-align: left;
+  font-size: 15px;
+  color: #0a84ff;
+}
+.sync-more button.danger {
+  color: #ff3b30;
+}
 .row.swiping .row-in {
   background: linear-gradient(var(--panel2), var(--panel2)), var(--bg);
 }

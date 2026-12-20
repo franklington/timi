@@ -181,6 +181,13 @@ export const store = {
     persist()
     store.emit()
   },
+  /** Takes over the pieces as joined with another device's. Undo goes back to before. */
+  replaceDocs(docs: Doc[]) {
+    store.snap()
+    S.docs = docs.length ? docs : [{ id: uid(), title: '', blocks: [], updated: Date.now() }]
+    persist()
+    store.emit()
+  },
   backup() {
     return JSON.stringify({ speechblocks: 1, docs: S.docs })
   },
