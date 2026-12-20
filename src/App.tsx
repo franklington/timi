@@ -6,6 +6,7 @@ import {
   BookOpen01Icon,
   Cancel01Icon,
   Copy01Icon,
+  Search01Icon,
   Delete02Icon,
   FileExportIcon,
   Heading01Icon,
@@ -28,6 +29,7 @@ import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 import { Editor } from './editor'
 import { store, splitSentences, words, dur, spoken, type Block, type Doc } from './store'
 import { versions } from './versions'
+import { fold, marks, search, terms, type Hit } from './search'
 import { asText, docx, fileName, saveFile } from './docx'
 import { MOODS, sky, type MoodId } from './sky'
 
@@ -596,6 +598,115 @@ const SkyLayers = () => (
   </>
 )
 
+/* ---------- search and the / menu ---------- */
+function Marked({ text, ts, window }: { text: string; ts: string[]; window?: number }) {
+  return (
+    <>
+      {marks(text, ts, window).map(([t, on], k) => (on ? <mark key={k}>{t}</mark> : <span key={k}>{t}</span>))}
+    </>
+  )
+}
+
+function hitKind(h: Hit) {
+  if (!h.block) return 'Title'
+  if (h.earlier) return `Earlier version · ${when(h.earlier)}`
+  if (h.block.h) return 'Section'
+  if (h.block.p) return 'Parked'
+  return ''
+}
+
+function Results({ q, onOpenAt }: { q: string; onOpenAt: (h: Hit) => void }) {
+  const ts = terms(q)
+  const hits = search(q)
+  if (!hits.length)
+    return (
+      <div className="home-empty">
+        <b>Nothing found</b>
+        <span>No piece, fragment or earlier version contains “{q.trim()}”.</span>
+      </div>
+    )
+  return (
+    <ul className="rows results" aria-label={`${hits.length} results`}>
+      {hits.map((h, k) => (
+        <li key={k} className="row" tabIndex={0} role="link" onClick={() => onOpenAt(h)} onKeyDown={(e) => e.key === 'Enter' && onOpenAt(h)}>
+          <div className="row-in">
+            <div className="row-top">
+              <b>{h.block ? h.doc.title || 'Untitled' : <Marked text={h.doc.title} ts={ts} />}</b>
+              <time>{hitKind(h)}</time>
+            </div>
+            {h.block && (
+              <p className={h.block.p || h.earlier ? 'dim' : ''}>
+                <Marked text={h.block.text} ts={ts} />
+              </p>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+type Cmd = { id: string; label: string; hint?: string; run: () => void }
+
+/**
+ * The / menu: commands, and fragments from every piece, found as you type after the slash.
+ * ↑ ↓ to move, Return or Tab to choose, Escape to close.
+ */
+function useSlash(msg: string, commands: Cmd[], onFragment: (h: Hit) => void, exclude?: string) {
+  const open = msg.startsWith('/')
+  const q = open ? msg.slice(1) : ''
+  const ts = terms(q)
+  const cmds = open ? commands.filter((c) => !ts.length || ts.every((t) => fold(c.label + ' ' + (c.hint ?? '')).includes(t))) : []
+  const frags = open && ts.length ? search(q, 30).filter((h) => h.block && !(h.doc.id === exclude && !h.earlier)).slice(0, 8) : []
+  const items: ({ kind: 'cmd'; c: Cmd } | { kind: 'frag'; h: Hit })[] = [...cmds.map((c) => ({ kind: 'cmd' as const, c })), ...frags.map((h) => ({ kind: 'frag' as const, h }))]
+  const [active, setActive] = useState(0)
+  useEffect(() => setActive(0), [q])
+  const pick = (k: number) => {
+    const it = items[k]
+    if (!it) return
+    if (it.kind === 'cmd') it.c.run()
+    else onFragment(it.h)
+  }
+  const onKey = (e: React.KeyboardEvent) => {
+    if (!open) return false
+    if (e.key === 'ArrowDown') setActive((a) => Math.min(items.length - 1, a + 1))
+    else if (e.key === 'ArrowUp') setActive((a) => Math.max(0, a - 1))
+    else if ((e.key === 'Enter' || e.key === 'Tab') && items.length && !e.nativeEvent.isComposing) pick(active)
+    else return false
+    e.preventDefault()
+    return true
+  }
+  const menu = open ? (
+    <div className="slash" role="listbox" aria-label="Commands and fragments" onPointerDown={(e) => e.preventDefault()}>
+      {cmds.length > 0 && <div className="slash-label">Commands</div>}
+      {items.map((it, k) =>
+        it.kind === 'cmd' ? (
+          <div key={it.c.id} role="option" aria-selected={k === active} className={`slash-item ${k === active ? 'on' : ''}`} onClick={() => pick(k)} onPointerEnter={() => setActive(k)}>
+            <span className="slash-cmd">/{it.c.label}</span>
+            {it.c.hint && <span className="slash-hint">{it.c.hint}</span>}
+          </div>
+        ) : (
+          [
+            k === cmds.length && <div key="fl" className="slash-label">From your pieces</div>,
+          <div key={'f' + k} role="option" aria-selected={k === active} className={`slash-item frag ${k === active ? 'on' : ''}`} onClick={() => pick(k)} onPointerEnter={() => setActive(k)}>
+            <span className="slash-from">
+              {it.h.doc.title || 'Untitled'}
+              {hitKind(it.h) ? ` · ${hitKind(it.h)}` : ''}
+            </span>
+            <span className="slash-text">
+              <Marked text={it.h.block!.text} ts={ts} window={110} />
+            </span>
+          </div>,
+          ]
+        ),
+      )}
+      {!items.length && <div className="slash-none">Nothing for “{q}”</div>}
+      {!ts.length && <div className="slash-tip">Type after the slash to find fragments in all your pieces.</div>}
+    </div>
+  ) : null
+  return { open, menu, onKey }
+}
+
 /* ---------- the welcome screen: every piece, newest first ---------- */
 function when(t: number) {
   const d = new Date(t)
@@ -682,7 +793,7 @@ function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
   )
 }
 
-function Home({ onOpen, onNew, active }: { onOpen: (id: string) => void; onNew: (text: string) => void; active: boolean }) {
+function Home({ onOpen, onOpenAt, onNew, onSample, active, q, setQ }: { onOpen: (id: string) => void; onOpenAt: (h: Hit) => void; onNew: (text?: string) => void; onSample: () => void; active: boolean; q: string; setQ: (q: string) => void }) {
   useStore()
   useSyncExternalStore(sky.subscribe, () => sky.label)
   const docs = store.state.docs.filter((d) => d.blocks.length || d.title.trim()).sort((a, b) => b.updated - a.updated)
@@ -700,6 +811,32 @@ function Home({ onOpen, onNew, active }: { onOpen: (id: string) => void; onNew: 
     ta.current?.blur()
     onNew(t)
   }
+  const slash = useSlash(
+    msg,
+    [
+      { id: 'new', label: 'New piece', hint: 'An empty one', run: () => (setMsg(''), onNew()) },
+      { id: 'search', label: 'Search', hint: 'Everything, from the top', run: () => (setQ(msg.slice(1).trim()), setMsg(''), setTimeout(() => searchRef.current?.focus(), 50)) },
+      { id: 'sample', label: 'Sample piece', hint: 'To try things on', run: () => (setMsg(''), onSample()) },
+      { id: 'gestures', label: 'Gestures', run: () => (setMsg(''), void helpDialog.open()) },
+      { id: 'backup', label: 'Backup and restore', run: () => (setMsg(''), void backupDialog.open()) },
+    ],
+    (h) => (setMsg(''), onOpenAt(h)),
+  )
+  const searchRef = useRef<HTMLInputElement>(null)
+  // On a computer, / or ⌘K jumps to the search.
+  useEffect(() => {
+    if (!active) return
+    const k = (e: KeyboardEvent) => {
+      const a = document.activeElement
+      const typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || (a as HTMLElement).isContentEditable)
+      if ((e.key === '/' && !typing) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
+        e.preventDefault()
+        searchRef.current?.focus()
+      }
+    }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [active])
   return (
     <section className={`screen home ${active ? '' : 'away'}`} inert={!active} aria-label="All pieces">
       <SkyLayers />
@@ -712,7 +849,32 @@ function Home({ onOpen, onNew, active }: { onOpen: (id: string) => void; onNew: 
             </p>
             <h1 className="home-title">Timi</h1>
           </header>
-          {docs.length ? (
+          <div className="searchbox">
+            <HugeiconsIcon icon={Search01Icon} />
+            <input
+              ref={searchRef}
+              type="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              spellCheck={false}
+              aria-label="Search everything"
+              placeholder="Search everything"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setQ('')
+                if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+              }}
+            />
+            {q && (
+              <button type="button" className="clear" aria-label="Clear search" onClick={() => (setQ(''), searchRef.current?.focus())}>
+                <HugeiconsIcon icon={Cancel01Icon} />
+              </button>
+            )}
+          </div>
+          {q.trim() ? (
+            <Results q={q} onOpenAt={onOpenAt} />
+          ) : docs.length ? (
             <ul className="rows">
               {docs.map((d) => (
                 <Row key={d.id} d={d} onOpen={onOpen} />
@@ -728,6 +890,7 @@ function Home({ onOpen, onNew, active }: { onOpen: (id: string) => void; onNew: 
         </div>
       </div>
       <footer className="composer panel">
+        {slash.menu}
         <textarea
           ref={ta}
           className="msg"
@@ -735,16 +898,18 @@ function Home({ onOpen, onNew, active }: { onOpen: (id: string) => void; onNew: 
           value={msg}
           aria-label="Start a new piece"
           autoComplete="off"
-          placeholder="Start with a thought"
+          placeholder="Start with a thought, or / for more"
           onChange={(e) => setMsg(e.target.value)}
           onKeyDown={(e) => {
+            if (slash.onKey(e)) return
+            if (e.key === 'Escape' && slash.open) return setMsg('')
             if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer:coarse)').matches && !e.nativeEvent.isComposing) {
               e.preventDefault()
               start()
             }
           }}
         />
-        <button type="button" className="cbtn send" aria-label="Start" disabled={!msg.trim()} onPointerDown={(e) => e.preventDefault()} onClick={start}>
+        <button type="button" className="cbtn send" aria-label="Start" disabled={!msg.trim() || slash.open} onPointerDown={(e) => e.preventDefault()} onClick={start}>
           <HugeiconsIcon icon={ArrowUp02Icon} />
         </button>
       </footer>
@@ -797,6 +962,56 @@ export default function App() {
     setTimeout(() => store.prune(), 500)
   }
   const back = () => (history.state?.timi === 'piece' ? history.back() : goHome())
+  const [q, setQ] = useState('')
+  /** Open a piece at a found fragment. One from an earlier version can be added back. */
+  const openAt = (h: Hit) => {
+    open(h.doc.id)
+    const b = h.block
+    if (!b) return
+    if (h.earlier) {
+      setTimeout(
+        () =>
+          toast('This fragment is from an earlier version', {
+            description: b.text.length > 80 ? b.text.slice(0, 80) + '…' : b.text,
+            action: { label: 'Add it back', onAction: () => insert({ text: b.text, ...(b.h ? { h: true } : {}) }, true) },
+          }),
+        450,
+      )
+      return
+    }
+    setTimeout(() => editor?.show(b.id), 450)
+  }
+  /** Add a fragment at the end of the open piece. */
+  const insert = (b: { text: string; h?: boolean }, reveal = false) => {
+    if (!editor) return
+    if (editor.E) editor.endEdit()
+    store.snap()
+    const nb = { id: Math.random().toString(36).slice(2, 10), ...b }
+    store.doc().blocks.push(nb)
+    editor.quiet = true
+    store.save()
+    editor.quiet = false
+    editor.added(nb.id, false)
+    if (reveal) setTimeout(() => editor.show(nb.id), 300)
+  }
+  const slash = useSlash(
+    msg,
+    [
+      { id: 'heading', label: 'Heading', hint: 'Send the next one as a section heading', run: () => (setMsg(''), setHeading(true)) },
+      { id: 'read', label: 'Read', hint: 'And rehearse with a timer', run: () => (setMsg(''), editor?.endEdit(), setReading(true)) },
+      { id: 'versions', label: 'Versions', hint: 'Go back in time', run: () => (setMsg(''), editor?.endEdit(), setTiming(true)) },
+      { id: 'word', label: 'Word', hint: 'Save as a Word file', run: () => (setMsg(''), void exportWord()) },
+      { id: 'copy', label: 'Copy', hint: 'The whole piece as text', run: () => (setMsg(''), void copyText(asText(store.doc()), 'Copied as text')) },
+      { id: 'search', label: 'Search', hint: 'Everything, on the welcome screen', run: () => (setQ(msg.slice(1).trim()), setMsg(''), back()) },
+      { id: 'new', label: 'New piece', run: () => (setMsg(''), startNew()) },
+    ],
+    (h) => {
+      setMsg('')
+      insert({ text: h.block!.text, ...(h.block!.h ? { h: true } : {}) })
+      toast(`Added from “${h.doc.title || 'Untitled'}”`, { action: { label: 'Undo', onAction: undo } })
+    },
+    store.state.cur,
+  )
   const startNew = (text?: string) => {
     store.newDoc()
     if (text) {
@@ -878,7 +1093,7 @@ export default function App() {
 
   return (
     <>
-      <Home active={view === 'home'} onOpen={open} onNew={startNew} />
+      <Home active={view === 'home'} onOpen={open} onOpenAt={openAt} onNew={startNew} onSample={() => open(store.addSample())} q={q} setQ={setQ} />
       <section className={`screen piece ${view === 'piece' ? '' : 'away'}`} inert={view !== 'piece'} aria-label={d.title || 'Untitled'}>
       <SkyLayers />
       <main id="scroller" ref={scrollerRef} onScroll={(e) => setScrolled((e.currentTarget as HTMLElement).scrollTop > 70)}>
@@ -896,6 +1111,7 @@ export default function App() {
 
 
       <footer id="composer" ref={composerRef} className="composer panel">
+        {slash.menu}
         <button type="button" className="cbtn" aria-label="Send as section heading" aria-pressed={heading} onPointerDown={(e) => e.preventDefault()} onClick={() => setHeading((h) => !h)}>
           <HugeiconsIcon icon={Heading01Icon} />
         </button>
@@ -906,17 +1122,19 @@ export default function App() {
           value={msg}
           aria-label="New fragment"
           autoComplete="off"
-          placeholder={heading ? 'Section heading' : 'Add a thought'}
+          placeholder={heading ? 'Section heading' : 'Add a thought, or / for more'}
           onChange={(e) => setMsg(e.target.value)}
           onFocus={() => editor?.endEdit()}
           onKeyDown={(e) => {
+            if (slash.onKey(e)) return
+            if (e.key === 'Escape' && slash.open) return setMsg('')
             if (e.key === 'Enter' && !e.shiftKey && !coarse && !e.nativeEvent.isComposing) {
               e.preventDefault()
               send()
             }
           }}
         />
-        <button type="button" className="cbtn send" aria-label="Send" disabled={!msg.trim()} onPointerDown={(e) => e.preventDefault()} onClick={send}>
+        <button type="button" className="cbtn send" aria-label="Send" disabled={!msg.trim() || slash.open} onPointerDown={(e) => e.preventDefault()} onClick={send}>
           <HugeiconsIcon icon={ArrowUp02Icon} />
         </button>
       </footer>

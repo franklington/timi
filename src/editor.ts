@@ -451,6 +451,28 @@ export class Editor {
       this.ui.toast('Copy was blocked. Select the text and copy it by hand.')
     }
   }
+  /** Scroll to a fragment and let it glow, unfolding its section if it is folded away. */
+  show(id: string) {
+    const bl = store.doc().blocks
+    const i = store.idx(id)
+    if (i < 0) return
+    for (let k = i - 1; k >= 0; k--)
+      if (bl[k].h) {
+        if (bl[k].c) {
+          bl[k].c = false
+          this.save()
+          this.render()
+        }
+        break
+      }
+    const li = this.liOf(id)
+    if (!li) return
+    li.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    li.classList.remove('found')
+    void li.offsetWidth
+    li.classList.add('found')
+    setTimeout(() => li.classList.remove('found'), 1800)
+  }
   act(a: string, id: string, settled = false) {
     if (this.E) this.endEdit()
     this.release()
