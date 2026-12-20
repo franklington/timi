@@ -277,8 +277,9 @@ const GESTURES: [string, string][] = de
       ['Halten', 'Halten und loslassen: darüber erscheinen Aktionen.'],
       ['Halten und ziehen', 'Verschieben. Die anderen machen Platz.'],
       ['Ablegen auf', 'Über der Mitte eines anderen Fragments warten, bis es blau umrandet ist, dann loslassen: die beiden verbinden sich.'],
-      ['Nach links wischen', 'Löschen.'],
-      ['Nach rechts wischen', 'Eine Idee parken: Sie bleibt, zählt aber nicht zum Text und seiner Dauer.'],
+      ['Nach links wischen', 'Eine Idee parken: Sie bleibt, zählt aber nicht zum Text und seiner Dauer.'],
+      ['Nach rechts wischen', 'Im Eingabefeld umschreiben, der Cursor steht am Ende. Senden sichert es an seinem Platz.'],
+      ['Beim Ziehen schütteln', 'Löschen. Nach zwei Schwüngen wird es rot, nach vier ist es weg.'],
       ['Pfeil am Abschnitt', 'Einen Abschnitt einklappen und ihn dann als Ganzes ziehen.'],
       ['Computer', 'Klicken zum Bearbeiten, mit der Maus ziehen, Rechtsklick für Aktionen, ↑ ↓ am Rand eines Fragments springt zum nächsten, Strg+Z widerruft.'],
     ]
@@ -290,8 +291,9 @@ const GESTURES: [string, string][] = de
       ['Hold', 'Hold, then let go: its actions appear above it.'],
       ['Hold and drag', 'Move it. The others make room.'],
       ['Drop onto', 'Pause over the middle of another fragment until it rings blue, then let go: they join.'],
-      ['Swipe left', 'Delete.'],
-      ['Swipe right', 'Park an idea: kept, but left out of the piece and its time.'],
+      ['Swipe left', 'Park an idea: kept, but left out of the piece and its time.'],
+      ['Swipe right', 'Rewrite it in the message field, cursor at the end. Send saves it in its place.'],
+      ['Shake while dragging', 'Delete. It turns red after two shakes and goes after four.'],
       ['Heading arrow', 'Fold a section, then drag it as one piece.'],
       ['Computer', 'Click to edit, drag with the mouse, right-click for actions, ↑ ↓ at a fragment’s edge to move between fragments, Ctrl+Z to undo.'],
     ]
@@ -988,6 +990,10 @@ export default function App() {
   }
   const [msg, setMsg] = useState(() => sessionStorage.getItem('timi.draft') ?? '')
   const [heading, setHeading] = useState(false)
+  /** The fragment being rewritten in the message field (swiped to the right), or null. */
+  const [composing, setComposing] = useState<string | null>(null)
+  const composingRef = useRef<string | null>(null)
+  const draftRef = useRef('')
   const [view, setView] = useState<'home' | 'piece'>('home')
   const pieceRef = useRef<HTMLElement>(null)
   const homeRef = useRef<HTMLElement>(null)
@@ -1022,6 +1028,7 @@ export default function App() {
     history.pushState({ timi: 'piece' }, '')
   }
   const goHome = () => {
+    endCompose()
     slide()
     setTucked(false)
     lastY.current = homeRef.current?.querySelector('.scroll')?.scrollTop ?? 0
@@ -1096,6 +1103,26 @@ export default function App() {
       hold: (id, el) => setHeld({ id, rect: el.getBoundingClientRect() }),
       release: () => setHeld(null),
       toast: (m, u) => (u ? toast(m, { action: { label: t('Undo', 'Widerrufen'), onAction: undo } }) : toast(m)),
+      compose: (id) => {
+        const b = store.blk(id)
+        const ta = msgRef.current
+        if (!b || !ta) return
+        const text = b.text
+        // Fill and focus the field right here, inside the gesture: only then does a phone
+        // bring up its keyboard. React's state follows.
+        if (composingRef.current !== id) {
+          if (!composingRef.current) draftRef.current = ta.value
+          ta.value = text
+        }
+        ta.focus({ preventScroll: true })
+        ta.setSelectionRange(ta.value.length, ta.value.length)
+        composingRef.current = id
+        e.composing = id
+        e.render()
+        setComposing(id)
+        setHeading(false)
+        setMsg(ta.value)
+      },
       bottomInset: () => (composerRef.current?.offsetHeight ?? 70) + 10 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb')) || 0),
     })
     setEditor(e)
@@ -1156,7 +1183,7 @@ export default function App() {
     t.style.height = 'auto'
     if (msg) t.style.height = `${Math.min(t.scrollHeight + 2, innerHeight * 0.36)}px`
     document.documentElement.style.setProperty('--fh', `${composerRef.current!.offsetHeight}px`)
-    sessionStorage.setItem('timi.draft', msg)
+    if (!composingRef.current) sessionStorage.setItem('timi.draft', msg)
   }, [msg])
 
   useEffect(() => {
@@ -1173,11 +1200,39 @@ export default function App() {
     return () => removeEventListener('keydown', k)
   }, [editor, view])
 
+  /** Stop rewriting a fragment in the field; what was typed before comes back. */
+  const endCompose = (keepText = false) => {
+    if (!composingRef.current) return
+    composingRef.current = null
+    setComposing(null)
+    if (editor) {
+      editor.composing = null
+      editor.render()
+    }
+    if (!keepText) setMsg(draftRef.current)
+    draftRef.current = ''
+  }
   const send = () => {
     // Only line breaks, no words: a pause of a second per break.
     const pause = heading ? 0 : pauseOf(msg)
     const t = pause ? '\n'.repeat(pause) : slash.literal(msg.trim())
     if (!t || !editor) return
+    const cid = composingRef.current
+    const cb = cid && store.blk(cid)
+    if (cb) {
+      // Rewritten in the field: the fragment takes the new text, where it is.
+      store.snap()
+      cb.text = cb.h ? t.replace(/\s*\n\s*/g, ' ') : t
+      endCompose(true)
+      store.save()
+      setMsg(draftRef.current)
+      const li = editor.liOf(cb.id)
+      li?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      li?.classList.add('rewritten')
+      navigator.vibrate?.(6)
+      return
+    }
+    if (cid) endCompose(true)
     if (editor.E) editor.endEdit()
     store.snap()
     const b = { id: Math.random().toString(36).slice(2, 10), text: t, ...(heading ? { h: true } : {}) }
@@ -1209,8 +1264,16 @@ export default function App() {
       </main>
 
 
-      <footer id="composer" ref={composerRef} className="composer panel">
+      <footer id="composer" ref={composerRef} className={`composer panel ${composing ? 'composing' : ''}`}>
         {slash.menu}
+        {composing && (
+          <div className="composing-bar">
+            <span>{t('Rewriting a fragment', 'Fragment umschreiben')}</span>
+            <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => endCompose()}>
+              {t('Cancel', 'Abbrechen')}
+            </button>
+          </div>
+        )}
         <button type="button" className="cbtn" aria-label={t('Send as section heading', 'Als Abschnittsüberschrift senden')} aria-pressed={heading} onPointerDown={(e) => e.preventDefault()} onClick={() => setHeading((h) => !h)}>
           <HugeiconsIcon icon={Heading01Icon} />
         </button>
@@ -1228,13 +1291,14 @@ export default function App() {
           onKeyDown={(e) => {
             if (slash.onKey(e)) return
             if (e.key === 'Escape' && slash.open) return setMsg('')
+            if (e.key === 'Escape' && composing) return endCompose()
             if (e.key === 'Enter' && !e.shiftKey && !coarse && !e.nativeEvent.isComposing) {
               e.preventDefault()
               send()
             }
           }}
         />
-        <button type="button" className="cbtn send" aria-label={t('Send', 'Senden')} disabled={(!msg.trim() && !pauseOf(msg)) || slash.picking} onPointerDown={(e) => e.preventDefault()} onClick={send}>
+        <button type="button" className="cbtn send" aria-label={composing ? t('Save', 'Sichern') : t('Send', 'Senden')} disabled={(!msg.trim() && !pauseOf(msg)) || slash.picking} onPointerDown={(e) => e.preventDefault()} onClick={send}>
           <HugeiconsIcon icon={ArrowUp02Icon} />
         </button>
       </footer>

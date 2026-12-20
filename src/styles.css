@@ -1957,3 +1957,60 @@ li.pause.p .b::after {
   border-top: 1.5px dashed currentColor;
   opacity: 0.45;
 }
+
+/* Swipe right: rewrite the fragment in the message field. */
+.sw.r {
+  background: var(--blue);
+}
+.sw.l {
+  background: var(--amber);
+}
+li.composing .b {
+  box-shadow:
+    0 0 0 2.5px var(--bg),
+    0 0 0 4.5px var(--blue);
+}
+li.rewritten .b {
+  animation: rewritten 0.6s var(--bounce);
+}
+@keyframes rewritten {
+  40% {
+    transform: scale(1.04);
+  }
+}
+.composing-bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(100% + 8px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 99px;
+  background: var(--panel2);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: var(--sat);
+  backdrop-filter: var(--sat);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue);
+  animation: intro-in 0.4s var(--spring) both;
+}
+.composing-bar button {
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: rgb(0 0 0 / 0.05);
+  color: var(--ink);
+  font-weight: 600;
+}
+[data-theme='dark'] .composing-bar button {
+  background: rgb(255 255 255 / 0.1);
+}
+
+/* Shaking a dragged fragment throws it away: after two turns it warns in red. */
+li.shaky .b {
+  background-color: var(--red);
+  transition: background-color 0.15s;
+}

@@ -68,7 +68,7 @@ const PAGES = () => [
   {
     demo: <Shape />,
     title: t('Then shape it.', 'Dann gib ihm Form.'),
-    text: t('Hold a bubble and drag it where it belongs. Swipe left to delete, right to park an idea for later.', 'Halte eine Blase und zieh sie dorthin, wo sie hingehört. Nach links wischen löscht, nach rechts parkt eine Idee für später.'),
+    text: t('Hold a bubble and drag it where it belongs; shake it to throw it away. Swipe left to park an idea, right to rewrite it.', 'Halte eine Blase und zieh sie dorthin, wo sie hingehört; schüttel sie, um sie wegzuwerfen. Nach links wischen parkt eine Idee, nach rechts schreibst du sie um.'),
   },
   {
     demo: <Private />,

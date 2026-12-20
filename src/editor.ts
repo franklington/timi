@@ -1,5 +1,5 @@
 // The bubble list: rendering, editing in place and every gesture (tap, hold, drag, drop to join,
-// swipe). Plain DOM on purpose: it runs at 60 fps under a finger and React would only get in
+// swipe, shake). Plain DOM on purpose: it runs at 60 fps under a finger and React would only get in
 // the way. The glass around it (action bar, menus, toasts) is React, told through `ui`.
 
 import { store, uid, words, dur, splitSentences, pauseOf, pauseLabel, type Block } from './store'
@@ -18,6 +18,8 @@ export type EditorUI = {
   /** The bubble that was held is let go of, or something else started. */
   release: () => void
   toast: (message: string, undoable?: boolean) => void
+  /** Swiped to the right: rewrite the fragment in the message field. */
+  compose: (id: string) => void
   /** Height of whatever covers the bottom of the list (the composer, the keyboard). */
   bottomInset: () => number
 }
@@ -37,6 +39,7 @@ const PO = (() => {
 const ICON = {
   del: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12.5A1.5 1.5 0 0 0 8.5 21h7a1.5 1.5 0 0 0 1.5-1.5L18 7M9 7V4h6v3"/>',
   park: '<path d="M7 20V4h6.5a4.5 4.5 0 0 1 0 9H7"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>',
   chev: '<path d="M6 9l6 6 6-6"/>',
 }
 const ic = (k: keyof typeof ICON) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`
@@ -72,6 +75,12 @@ type Gesture = {
   mt?: number
   raf?: number
   canMerge: boolean
+  /** Shaking while dragging: last x, its direction, where it last turned, and when it turned. */
+  sx?: number
+  sd?: number
+  sa?: number
+  turns?: number[]
+  shx?: number
 }
 
 export class Editor {
@@ -84,6 +93,8 @@ export class Editor {
   noClick = 0
   fresh: string | null = null
   joined: string | null = null
+  /** The fragment being rewritten in the message field, marked in the list. */
+  composing: string | null = null
   quiet = false
   private off: (() => void)[] = []
 
@@ -178,11 +189,12 @@ export class Editor {
           li.classList.add('pause')
           bb.dataset.pause = pauseLabel(n)
         }
-        li.insertAdjacentHTML('beforeend', `<span class="sw l">${ic('del')}</span><span class="sw r">${ic('park')}</span>`)
+        li.insertAdjacentHTML('beforeend', `<span class="sw l">${ic('park')}</span><span class="sw r">${ic('edit')}</span>`)
       }
       if (this.fresh && u.ids.includes(this.fresh)) li.classList.add('new')
       if (u.id === this.joined) li.classList.add('joined')
       if (u.id === this.held) li.classList.add('held')
+      if (u.id === this.composing) li.classList.add('composing')
       li.prepend(bb)
       this.list.append(li)
     }
@@ -735,10 +747,17 @@ export class Editor {
           this.release()
           this.beginDrag()
         }
-        if (P.drag) this.update()
+        if (P.drag) {
+          this.shake(e.clientX)
+          if (this.P === P) this.update()
+        }
       }
     })
     onWin('pointerup', () => this.end(false))
+    onWin('touchend', () => {
+      if (this.composeId && Date.now() - this.composeAt < 400) this.ui.compose(this.composeId)
+      this.composeId = null
+    })
     onWin('pointercancel', () => this.end(true))
     // Tap = edit in place. (On `click`, so that iOS lets the keyboard come up.)
     on('click', (e) => {
@@ -800,16 +819,17 @@ export class Editor {
       const bb = p.li.querySelector<HTMLElement>('.b')!
       p.li.classList.remove('swiping')
       if (p.li.classList.contains('arm') && !cancel) {
+        bb.style.transform = ''
+        p.li.classList.remove('arm', 'swl', 'swr')
         if (p.dir === 'l') {
-          bb.style.transition = 'transform .22s ease-in'
-          bb.style.transform = 'translateX(-120%)'
-          p.li.classList.add('gone')
-          setTimeout(() => this.act('del', p.id), 200)
-        } else {
           // Spring back in its own look first; then it turns parked (or back) in place.
-          bb.style.transform = ''
-          p.li.classList.remove('arm', 'swr')
           setTimeout(() => this.act('park', p.id), 320)
+        } else {
+          // To the right: into the message field, to rewrite it. Right away, in the gesture
+          // itself, so a phone brings up its keyboard (touchend asks again, for Safari).
+          this.composeAt = Date.now()
+          this.composeId = p.id
+          this.ui.compose(p.id)
         }
       } else {
         p.li.classList.remove('arm', 'swl', 'swr')
@@ -909,7 +929,58 @@ export class Editor {
   }
   private paint() {
     const p = this.P!
-    p.li.style.transform = `translateY(${p.dy}px) rotate(${p.rot.toFixed(2)}deg)`
+    p.li.style.transform = `translate(${(p.shx ?? 0).toFixed(1)}px, ${p.dy}px) rotate(${p.rot.toFixed(2)}deg)`
+  }
+  private composeId: string | null = null
+  private composeAt = 0
+  /**
+   * Shaking a fragment while it is dragged throws it away. Four quick turns left and right
+   * (each over 22 px, within 1.2 s) do it; after two it turns red, as a warning.
+   */
+  private shake(x: number) {
+    const p = this.P!
+    const now = performance.now()
+    if (p.sx == null) {
+      p.sx = p.sa = x
+      p.sd = 0
+      p.turns = []
+    }
+    // The bubble follows the finger sideways a little, so the shake shows.
+    p.shx = Math.max(-36, Math.min(36, (x - p.x) * 0.45))
+    const prev = p.sx
+    if (Math.abs(x - prev) < 3) return
+    p.sx = x
+    const dir = Math.sign(x - prev)
+    if (p.sd && dir !== p.sd) {
+      if (Math.abs(prev - p.sa!) > 22) p.turns!.push(now)
+      p.sa = prev
+    }
+    p.sd = dir
+    p.turns = p.turns!.filter((t) => now - t < 1200)
+    const warn = p.turns.length >= 2
+    if (warn !== p.li.classList.contains('shaky')) {
+      p.li.classList.toggle('shaky', warn)
+      if (warn) buzz(6)
+    }
+    if (p.turns.length >= 4) this.shakeOff()
+  }
+  private shakeOff() {
+    const p = this.P!
+    cancelAnimationFrame(p.raf!)
+    clearTimeout(p.mt)
+    this.setMerge(null)
+    this.P = null
+    this.noClick = Date.now()
+    p.items.forEach((x) => x !== p.li && (x.style.transform = ''))
+    p.li.classList.remove('dragging', 'lifted')
+    p.li.style.transition = 'transform .3s cubic-bezier(.5,0,.8,.4), opacity .3s'
+    p.li.style.transform += ' scale(.15)'
+    p.li.style.opacity = '0'
+    buzz([10, 30, 10, 30, 24])
+    setTimeout(() => {
+      this.list.classList.remove('sorting')
+      this.act('del', p.id)
+    }, 300)
   }
   private setMerge(i: number | null) {
     const p = this.P!
