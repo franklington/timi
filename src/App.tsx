@@ -1074,16 +1074,33 @@ export default function App() {
 
   useEffect(() => sky.subscribe(() => sky.message && toast(sky.message)), [])
 
-  // Keep the composer above the on-screen keyboard.
+  // Keep the composer right on top of the on-screen keyboard. Safari slides the whole page
+  // up when a field near the bottom is focused (and when you drag with the keyboard up), which
+  // moves the composer a second time and makes it jump. Timi doesn't scroll as a page, so that
+  // slide is undone at once, and the composer sits on the keyboard alone.
   useEffect(() => {
     const vv = visualViewport
     if (!vv) return
-    const kb = () => document.documentElement.style.setProperty('--kb', `${Math.max(0, innerHeight - vv.height - vv.offsetTop)}px`)
+    const root = document.documentElement
+    let frame = 0
+    const settle = () => {
+      frame = 0
+      if (scrollY || vv.offsetTop) scrollTo(0, 0)
+      root.style.setProperty('--kb', `${Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))}px`)
+    }
+    const kb = () => (frame ||= requestAnimationFrame(settle))
+    // A focus can start the slide before the viewport says anything: check again as the keyboard comes up.
+    const focus = () => [0, 120, 320, 600].forEach((t) => setTimeout(kb, t))
     vv.addEventListener('resize', kb)
     vv.addEventListener('scroll', kb)
+    addEventListener('scroll', kb)
+    document.addEventListener('focusin', focus)
     return () => {
       vv.removeEventListener('resize', kb)
       vv.removeEventListener('scroll', kb)
+      removeEventListener('scroll', kb)
+      document.removeEventListener('focusin', focus)
+      cancelAnimationFrame(frame)
     }
   }, [])
 

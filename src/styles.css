@@ -56,6 +56,8 @@ body,
 }
 html {
   background: var(--bg);
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 body {
   margin: 0;
