@@ -14,9 +14,6 @@ export default function Bar(p: BarProps) {
       </GlassButtonGroup>
       <span className="grow" />
       <GlassButtonGroup size="lg" aria-label={p.openLabel} className={GLASS}>
-        <GlassButtonGroupItem className="lang" lang={p.otherLang} onClick={p.onLang}>
-          {p.otherLabel}
-        </GlassButtonGroupItem>
         <GlassButtonGroupItem asChild>
           <a href={p.app} className="open">
             {p.openLabel}

@@ -44,15 +44,10 @@ body {
   height: 24px;
   border-radius: 6px;
 }
-.lp .open,
-.lp .lang {
+.lp .open {
   padding-inline: 16px;
   font-weight: 600;
   text-decoration: none;
-}
-.lp .lang {
-  font-weight: 500;
-  color: var(--mute);
 }
 
 /* The bar before its glass has loaded: the same shapes, frosted. */
@@ -84,7 +79,7 @@ body {
 .stage {
   position: relative;
   z-index: 1;
-  flex: 1;
+  min-height: 94dvh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -136,16 +131,128 @@ body {
 .foot {
   position: relative;
   z-index: 1;
-  text-align: center;
-  padding: 0 0 calc(22px + var(--sb));
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 0 calc(28px + var(--sb));
   font-size: 14px;
+  color: var(--mute);
 }
-.foot a {
+.foot a,
+.foot button {
   color: var(--mute);
   text-decoration: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
 }
-.foot a:hover {
+.foot a:hover,
+.foot button:hover {
   color: var(--blue);
+}
+
+/* ---------- the films ---------- */
+.how {
+  position: relative;
+  z-index: 1;
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 40px 24px 40px;
+  box-sizing: border-box;
+}
+.how h2 {
+  margin: 0 0 40px;
+  text-align: center;
+  font: 800 clamp(28px, 3.6vw, 44px) / 1.1 var(--font-round);
+  letter-spacing: -0.02em;
+}
+.films {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 48px 36px;
+}
+.film {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.film .clip {
+  width: min(100%, 250px);
+  aspect-ratio: 540 / 1168;
+  border-radius: 30px;
+  overflow: hidden;
+  background: var(--bg);
+  border: 6px solid #11141c;
+  box-shadow: 0 24px 50px -16px rgba(20, 40, 100, 0.3);
+}
+.film.sync {
+  grid-column: 1 / -1;
+  order: 1;
+}
+.film.sync .clip {
+  width: min(100%, 900px);
+  aspect-ratio: 1200 / 576;
+  border-radius: 18px;
+}
+.film video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.film figcaption {
+  margin-top: 18px;
+  max-width: 34ch;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--mute);
+  text-wrap: pretty;
+}
+.film figcaption b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ink);
+  font: 700 17px/1.3 var(--font-round);
+}
+.film.install .steps {
+  width: min(100%, 250px);
+  aspect-ratio: 540 / 1168;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px 22px;
+  border-radius: 30px;
+  background: var(--panel2);
+  border: 1px solid var(--rim);
+  box-shadow: var(--shadow);
+}
+.film.install .steps p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--mute);
+}
+.film.install .steps b {
+  display: block;
+  color: var(--ink);
+  font: 700 15px/1.3 var(--font-round);
+}
+@media (max-width: 900px) {
+  .films {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .films {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ---------- Timi, small ---------- */

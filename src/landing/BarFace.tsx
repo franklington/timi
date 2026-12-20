@@ -1,7 +1,7 @@
 // What the top bar shows, before its glass has loaded and inside it once it has.
 import { forwardRef, type AnchorHTMLAttributes } from 'react'
 
-export type BarProps = { app: string; openLabel: string; otherLabel: string; otherLang: string; onLang: () => void; onTop: () => void }
+export type BarProps = { app: string; openLabel: string; onTop: () => void }
 
 const Brand = forwardRef<HTMLAnchorElement, AnchorHTMLAttributes<HTMLAnchorElement> & { onTop: () => void }>(function Brand({ onTop, className = '', ...rest }, ref) {
   return (
@@ -21,9 +21,6 @@ function Plain(p: BarProps) {
       </span>
       <span className="grow" />
       <span className="plain">
-        <button type="button" className="lang" lang={p.otherLang} onClick={p.onLang}>
-          {p.otherLabel}
-        </button>
         <a href={p.app} className="open">
           {p.openLabel}
         </a>

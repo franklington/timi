@@ -1,8 +1,8 @@
-import { lazy, Suspense, type CSSProperties, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { de, setLang } from '../i18n'
 import { BarFace, type BarProps } from './BarFace'
 
-// The landing page: the app, small, and one claim next to it. Nothing else.
+// The landing page: the app, small, and one claim next to it; then short films of Timi in use.
 // The app in the phone is drawn with Timi's own bubble styles, so it looks exactly like Timi.
 
 const Bar = lazy(() => import('./Bar'))
@@ -22,6 +22,22 @@ const EN = {
   pause: 'Pause · 2 s',
   parked: 'The camping story?',
   field: 'Next thought…',
+  how: 'See how it works.',
+  films: [
+    ['pause', 'Pauses, where you breathe.', 'A slash in a line is a breath, two are a pause. Or send empty Returns: one second each.'],
+    ['merge', 'Move. Join. Split.', 'Hold a bubble to move it. Rest it on another to join them. Return twice to split it again.'],
+    ['park', 'Park an idea.', 'Swipe left. It stays with you, outside the speech and its time.'],
+    ['directions', 'Notes for the stage.', 'Directions in square brackets never count as words. Find Direction behind the arrow.'],
+    ['export', 'Rehearse. Then share.', 'Read it large with a timer, and save it as a Word file.'],
+    ['sync', 'Laptop and phone, in step.', 'Show a code on one, scan it with the other. End-to-end encrypted.'],
+  ],
+  install: ['On your home screen.', 'Timi installs like an app and works offline.'],
+  devices: [
+    ['iPhone and iPad', 'In Safari: Share, then Add to Home Screen.'],
+    ['Android', 'In Chrome: ⋮, then Install app.'],
+    ['Mac', 'In Safari: File, then Add to Dock. In Chrome: the install icon in the address bar.'],
+    ['Windows', 'In Edge or Chrome: the install icon in the address bar.'],
+  ],
 }
 const DE: typeof EN = {
   claim: ['Schreib deine Rede,', 'Gedanke für Gedanke.'],
@@ -36,6 +52,22 @@ const DE: typeof EN = {
   pause: 'Pause · 2 s',
   parked: 'Die Camping-Geschichte?',
   field: 'Nächster Gedanke…',
+  how: 'So funktioniert’s.',
+  films: [
+    ['pause', 'Pausen, wo du atmest.', 'Ein Schrägstrich ist ein Atemzug, zwei sind eine Pause. Oder schick leere Zeilen: eine Sekunde pro Zeile.'],
+    ['merge', 'Verschieben. Verbinden. Teilen.', 'Halte eine Blase, um sie zu verschieben. Lass sie auf einer anderen ruhen, um beide zu verbinden. Zweimal Return teilt sie wieder.'],
+    ['park', 'Eine Idee parken.', 'Nach links wischen. Sie bleibt bei dir, außerhalb der Rede und ihrer Zeit.'],
+    ['directions', 'Notizen für die Bühne.', 'Regieanweisungen in eckigen Klammern zählen nie als Wörter. „Regie“ findest du hinter dem Pfeil.'],
+    ['export', 'Proben. Dann teilen.', 'Lies alles groß mit einem Timer und sichere es als Word-Datei.'],
+    ['sync', 'Laptop und Handy, im Gleichschritt.', 'Zeig auf einem einen Code und scanne ihn mit dem anderen. Ende-zu-Ende-verschlüsselt.'],
+  ],
+  install: ['Auf deinem Home-Bildschirm.', 'Timi lässt sich wie eine App installieren und funktioniert offline.'],
+  devices: [
+    ['iPhone und iPad', 'In Safari: Teilen, dann Zum Home-Bildschirm.'],
+    ['Android', 'In Chrome: ⋮, dann App installieren.'],
+    ['Mac', 'In Safari: Ablage, dann Zum Dock hinzufügen. In Chrome: das Installieren-Symbol in der Adressleiste.'],
+    ['Windows', 'In Edge oder Chrome: das Installieren-Symbol in der Adressleiste.'],
+  ],
 }
 const L = de ? DE : EN
 
@@ -108,13 +140,65 @@ function Phone() {
   )
 }
 
+/** The films play while they can be seen, and only if motion is welcome. */
+function Films() {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const vs = [...ref.current!.querySelectorAll('video')]
+    if (still) {
+      vs.forEach((v) => (v.controls = true))
+      return
+    }
+    const io = new IntersectionObserver(
+      (es) => {
+        for (const e of es) {
+          const v = e.target as HTMLVideoElement
+          if (e.isIntersecting) v.play().catch(() => {})
+          else v.pause()
+        }
+      },
+      { threshold: 0.5 },
+    )
+    vs.forEach((v) => io.observe(v))
+    return () => io.disconnect()
+  }, [])
+  return (
+    <section className="how" aria-labelledby="how">
+      <h2 id="how">{L.how}</h2>
+      <div className="films" ref={ref}>
+        {L.films.map(([id, title, text]) => (
+          <figure key={id} className={`film ${id}`}>
+            <div className="clip">
+              <video src={`./videos/${id}.mp4`} poster={`./videos/${id}.jpg`} muted loop playsInline preload="none" aria-label={title} />
+            </div>
+            <figcaption>
+              <b>{title}</b> {text}
+            </figcaption>
+          </figure>
+        ))}
+        <figure className="film install">
+          <div className="steps">
+            {L.devices.map(([d, how]) => (
+              <p key={d}>
+                <b>{d}</b>
+                {how}
+              </p>
+            ))}
+          </div>
+          <figcaption>
+            <b>{L.install[0]}</b> {L.install[1]}
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+  )
+}
+
 export default function Landing() {
   const bar: BarProps = {
     app: APP,
     openLabel: L.open,
-    otherLabel: L.other,
-    otherLang: de ? 'en' : 'de',
-    onLang: () => setLang(de ? 'en' : 'de'),
     onTop: () => scrollTo({ top: 0, behavior: 'smooth' }),
   }
   return (
@@ -140,7 +224,12 @@ export default function Landing() {
           </a>
         </div>
       </main>
+      <Films />
       <footer className="foot">
+        <button type="button" lang={de ? 'en' : 'de'} onClick={() => setLang(de ? 'en' : 'de')}>
+          {L.other}
+        </button>
+        <span aria-hidden="true">·</span>
         <a href={SOURCE}>{L.source}</a>
       </footer>
     </div>

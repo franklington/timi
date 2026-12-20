@@ -17,6 +17,7 @@ const csp = (scripts, connect) =>
     "img-src 'self' data: blob:",
     `connect-src ${connect}`,
     "manifest-src 'self'",
+    "media-src 'self'",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'none'",
@@ -56,6 +57,9 @@ writeFileSync(
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+/videos/*
+  Cache-Control: public, max-age=604800
 `,
 )
 console.log('dist/_headers written')
