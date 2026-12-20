@@ -54,6 +54,9 @@ body,
 #root {
   height: 100%;
 }
+html {
+  background: var(--bg);
+}
 body {
   margin: 0;
   background: var(--bg);
@@ -103,7 +106,7 @@ textarea {
   --o1: color-mix(in oklab, var(--s1) 34%, #05070c);
   --o2: color-mix(in oklab, var(--s2) 30%, #05070c);
   --o3: color-mix(in oklab, var(--s3) 30%, #05070c);
-  --bg: color-mix(in oklab, var(--sbg) 4%, #05070c);
+  --bg: var(--dbg, #07090f);
 }
 /* The layer is a little larger than the screen and slides on the GPU: no repainting. */
 .backdrop {

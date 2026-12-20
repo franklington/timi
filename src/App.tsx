@@ -35,6 +35,8 @@ import { MOODS, sky, type MoodId } from './sky'
 import { de, followsDevice, guessLang, lang, n, setLang, t } from './i18n'
 
 const UNTITLED = t('Untitled', 'Ohne Titel')
+/** The glass controls: white glass by day, smoky glass on a dark page. */
+const GLASS = 'bg-white text-neutral-900 dark:bg-[#2b3040] dark:text-white'
 /** Quoted the way each language quotes. */
 const qt = (s: string) => (de ? `„${s}“` : `“${s}”`)
 
@@ -92,7 +94,7 @@ function HomeMenu({ onNew, onSample }: { onNew: () => void; onSample: () => void
   useSyncExternalStore(sky.subscribe, () => `${sky.mood()}${sky.tiltOn()}`)
   return (
     <GlassMenu tempo="quick">
-      <GlassButtonGroup size="lg" aria-label="Timi">
+      <GlassButtonGroup size="lg" aria-label="Timi" className={GLASS}>
         <GlassMenuTrigger asChild>
           <GlassButtonGroupItem aria-label={t('More', 'Mehr')}>
             <HugeiconsIcon icon={MoreHorizontalIcon} />
@@ -142,7 +144,7 @@ function PieceBar({ onRead, onDeleted, onVersions }: { onRead: () => void; onDel
   const cur = store.doc()
   return (
     <GlassMenu tempo="quick">
-      <GlassButtonGroup size="lg" aria-label={t('Piece', 'Text')}>
+      <GlassButtonGroup size="lg" aria-label={t('Piece', 'Text')} className={GLASS}>
         <GlassButtonGroupItem aria-label={t('Undo', 'Widerrufen')} onClick={undo}>
           <HugeiconsIcon icon={Undo02Icon} />
         </GlassButtonGroupItem>
@@ -322,7 +324,7 @@ function ActionBar({ id, rect, editor }: { id: string; rect: DOMRect; editor: Ed
   return (
     <div ref={ref} className="actionbar fixed z-40" style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0, visibility: pos ? 'visible' : 'hidden' }}>
       <GlassDropdownMenu>
-        <GlassButtonGroup aria-label={t('Fragment actions', 'Fragment-Aktionen')} size="lg">
+        <GlassButtonGroup aria-label={t('Fragment actions', 'Fragment-Aktionen')} size="lg" className={GLASS}>
           {b.h ? (
             <>
               <GlassButtonGroupItem onClick={() => act('fold')}>{b.c ? t('Unfold', 'Aufklappen') : t('Fold', 'Einklappen')}</GlassButtonGroupItem>
@@ -1221,7 +1223,7 @@ export default function App() {
       <div className="edge" aria-hidden="true" />
       <nav className={`topbar ${view}`}>
         <div className="slot left" inert={view !== 'piece'}>
-          <GlassButtonGroup size="lg" aria-label={t('Back', 'Zurück')}>
+          <GlassButtonGroup size="lg" aria-label={t('Back', 'Zurück')} className={GLASS}>
             <GlassButtonGroupItem aria-label={t('All pieces', 'Alle Texte')} onClick={back}>
               <HugeiconsIcon icon={ArrowLeft01Icon} />
             </GlassButtonGroupItem>

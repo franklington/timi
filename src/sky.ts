@@ -116,7 +116,11 @@ export const sky = {
       c = mix(c, hex(tc), ta)
       root.setProperty(`--s${k + 1}`, css(c))
     }
-    root.setProperty('--sbg', css(mix(mix(hex(a.bg), hex(b.bg), ease), hex(tc), ta * 0.35)))
+    const sbg = mix(mix(hex(a.bg), hex(b.bg), ease), hex(tc), ta * 0.35)
+    root.setProperty('--sbg', css(sbg))
+    // The dark page's colour as a plain hex, so Safari can tint its bars with it.
+    const dbg = css(mix(hex('#05070c'), sbg, 0.04))
+    root.setProperty('--dbg', dbg)
     // Where the colour fields sit today, and how far they wander.
     const pos = [
       [rnd() * 30 - 5, rnd() * 25 - 10],
@@ -128,8 +132,8 @@ export const sky = {
       root.setProperty(`--y${k + 1}`, `${y.toFixed(1)}%`)
     })
     document.documentElement.dataset.weather = this.weather ?? 'clear'
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"][media*="light"]')
-    meta?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--sbg').trim() || '#eef2f9')
+    document.querySelector('meta[name="theme-color"][media*="light"]')?.setAttribute('content', css(sbg))
+    document.querySelector('meta[name="theme-color"][media*="dark"]')?.setAttribute('content', dbg)
   },
 
   async fetchWeather(ask: boolean) {
