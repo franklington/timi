@@ -648,18 +648,22 @@ function hitKind(h: Hit) {
   return ''
 }
 
-function Results({ q, onOpenAt }: { q: string; onOpenAt: (h: Hit) => void }) {
+/** What the field finds as you type, and, first, the way to start a piece with it. */
+function Results({ q, onOpenAt, onNew }: { q: string; onOpenAt: (h: Hit) => void; onNew: () => void }) {
   const ts = terms(q)
   const hits = search(q)
-  if (!hits.length)
-    return (
-      <div className="home-empty">
-        <b>{t('Nothing found', 'Nichts gefunden')}</b>
-        <span>{t(`No piece, fragment or earlier version contains ${qt(q.trim())}.`, `Kein Text, kein Fragment und keine frühere Version enthält ${qt(q.trim())}.`)}</span>
-      </div>
-    )
+  const first = q.trim().split('\n')[0]
   return (
     <ul className="rows results" aria-label={n(hits.length, 'result', 'results', 'Treffer', 'Treffer')}>
+      <li className="row create" tabIndex={0} role="button" onPointerDown={(e) => e.preventDefault()} onClick={onNew} onKeyDown={(e) => e.key === 'Enter' && onNew()}>
+        <div className="row-in">
+          <HugeiconsIcon icon={PencilEdit02Icon} />
+          <span>
+            <b>{t('New piece', 'Neuer Text')}</b>
+            <span className="create-q">{first.length > 60 ? first.slice(0, 60) + '…' : first}</span>
+          </span>
+        </div>
+      </li>
       {hits.map((h, k) => (
         <li key={k} className="row" tabIndex={0} role="link" onClick={() => onOpenAt(h)} onKeyDown={(e) => e.key === 'Enter' && onOpenAt(h)}>
           <div className="row-in">
@@ -675,6 +679,7 @@ function Results({ q, onOpenAt }: { q: string; onOpenAt: (h: Hit) => void }) {
           </div>
         </li>
       ))}
+      {!hits.length && q.trim().length > 1 && <p className="private">{t('Not in any piece yet.', 'Noch in keinem Text.')}</p>}
     </ul>
   )
 }
@@ -748,13 +753,30 @@ function when(t: number) {
   return d.toLocaleDateString(lang, { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) })
 }
 
-function greeting() {
+/**
+ * What the empty field says: a different nudge each time you come back, fitting the time of
+ * day. It asks for a thought; typing also searches.
+ */
+function invite() {
   const now = new Date()
   const h = now.getHours()
-  const k = h < 5 ? 0 : h < 12 ? 1 : h < 17 ? 2 : h < 22 ? 3 : 0
-  // German makes one word of it: Sonntagmorgen.
-  if (de) return `${now.toLocaleDateString('de', { weekday: 'long' })}${['nacht', 'morgen', 'nachmittag', 'abend'][k]}`
-  return `${now.toLocaleDateString('en', { weekday: 'long' })} ${['night', 'morning', 'afternoon', 'evening'][k]}`
+  const day = now.toLocaleDateString(lang, { weekday: 'long' })
+  const part = h < 5 ? 3 : h < 12 ? 0 : h < 17 ? 1 : h < 22 ? 2 : 3
+  const lines = de
+    ? [
+        ['Guten Morgen. Was zuerst?', 'Neuer Tag, neuer Gedanke …', 'Kaffee und ein Gedanke?', `${day}. Leg los …`],
+        ['Was steht an?', 'Schreib’s auf oder such’s …', 'Ein Gedanke? Raus damit.', `Schönen ${day}. Was gibt’s?`],
+        ['Was ist hängen geblieben?', 'Ein Gedanke zum Abend …', 'Abends kommen die Ideen.', `${day}abend. Schreib’s auf.`],
+        ['Noch wach? Schreib’s auf.', 'Später Gedanke? Fang ihn.', 'Nachteulen-Notizen …', 'Die Nacht hat Ideen.'],
+      ]
+    : [
+        ['Morning. What’s first?', 'Fresh day, fresh thought …', 'Coffee and a thought?', `Happy ${day}. Go ahead …`],
+        ['What’s next?', 'Write it, or find it …', 'Got a thought? Type it.', `${day} afternoon. Go.`],
+        ['What stayed with you today?', 'An evening thought …', 'Evenings bring ideas.', `${day} evening. Write it down.`],
+        ['Still up? Write it down.', 'Late thought? Catch it.', 'Night owl notes …', 'The night has ideas.'],
+      ]
+  const pick = lines[part]
+  return pick[Math.floor(Math.random() * pick.length)]
 }
 
 function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
@@ -824,80 +846,35 @@ function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
   )
 }
 
-/* ---------- starting something new ---------- */
-type Starter = { title: string; hint: string }
-const STARTERS: Starter[] = de
-  ? [
-      { title: 'Rede', hint: 'Womit fängst du an?' },
-      { title: 'Trinkspruch', hint: 'Auf wen hebst du das Glas?' },
-      { title: 'Präsentation', hint: 'Was sollen alle danach wissen?' },
-      { title: 'Brief', hint: 'An wen schreibst du?' },
-      { title: 'Gedanken', hint: 'Was geht dir durch den Kopf?' },
-    ]
-  : [
-      { title: 'Speech', hint: 'How do you want to begin?' },
-      { title: 'Toast', hint: 'Who are you raising a glass to?' },
-      { title: 'Presentation', hint: 'What should everyone know afterwards?' },
-      { title: 'Letter', hint: 'Who are you writing to?' },
-      { title: 'Notes to self', hint: 'What’s going through your head?' },
-    ]
-const PROMPTS = de
-  ? ['Was möchtest du sagen?', 'Was liegt dir auf der Zunge?', 'Worüber willst du heute sprechen?', 'Ein Gedanke reicht für den Anfang.', 'Wem willst du etwas sagen?']
-  : ['What do you want to say?', 'What’s on the tip of your tongue?', 'What do you want to talk about today?', 'One thought is enough to begin.', 'Who do you want to say something to?']
-
-/** The invitation at the top of the welcome screen: a question, and a few ways in. */
-function StartCard({ onNew, onSample, first }: { onNew: (text?: string, kind?: Starter) => void; onSample: () => void; first: boolean }) {
-  // A new question every few hours, the same one while you look.
-  const prompt = PROMPTS[Math.floor(Date.now() / 108e5) % PROMPTS.length]
-  return (
-    <section className={`start ${first ? 'first' : ''}`} aria-label={t('Start something new', 'Etwas Neues beginnen')}>
-      <h2>{prompt}</h2>
-      <p>
-        {first
-          ? t('Write one thought at a time, as if texting yourself. Every thought becomes a fragment you can move, join and split later.', 'Schreib Gedanke für Gedanke, als würdest du dir selbst schreiben. Jeder Gedanke wird ein Fragment, das du später verschieben, verbinden und teilen kannst.')
-          : t('Begin with a thought. Order comes later.', 'Fang mit einem Gedanken an. Ordnung kommt später.')}
-      </p>
-      <div className="chips">
-        <button type="button" className="chip blank" onClick={() => onNew()}>
-          <HugeiconsIcon icon={PencilEdit02Icon} />
-          {t('Blank', 'Leer')}
-        </button>
-        {STARTERS.map((s) => (
-          <button key={s.title} type="button" className="chip" onClick={() => onNew(undefined, s)}>
-            {s.title}
-          </button>
-        ))}
-      </div>
-      {first && (
-        <button type="button" className="start-sample" onClick={onSample}>
-          {t('Or look around in a sample piece first', 'Oder schau dich erst in einem Beispieltext um')}
-        </button>
-      )}
-    </section>
-  )
-}
-
-function Home({ onOpen, onOpenAt, onNew, onSample, active, q, setQ }: { onOpen: (id: string) => void; onOpenAt: (h: Hit) => void; onNew: (text?: string, kind?: Starter) => void; onSample: () => void; active: boolean; q: string; setQ: (q: string) => void }) {
+/**
+ * The welcome screen: every piece, newest first, and one field at the bottom. Typing in it
+ * searches all of them at once; sending starts a new piece with what you typed.
+ */
+function Home({ onOpen, onOpenAt, onNew, active, q, setQ, fieldRef, homeRef }: { onOpen: (id: string) => void; onOpenAt: (h: Hit) => void; onNew: (text?: string) => void; active: boolean; q: string; setQ: (q: string) => void; fieldRef: React.RefObject<HTMLTextAreaElement | null>; homeRef: React.RefObject<HTMLElement | null> }) {
   useStore()
-  useSyncExternalStore(sky.subscribe, () => sky.label)
   const docs = store.state.docs.filter((d) => d.blocks.length || d.title.trim()).sort((a, b) => b.updated - a.updated)
-  const [msg, setMsg] = useState('')
-  const ta = useRef<HTMLTextAreaElement>(null)
+  // A new nudge each time you come back.
+  const [hello, setHello] = useState(invite)
+  useEffect(() => {
+    if (active) setHello(invite())
+  }, [active])
   useLayoutEffect(() => {
-    const t = ta.current!
+    const el = fieldRef.current!
     // Empty, it stays one line: Safari would otherwise grow it to fit a long placeholder.
-    t.style.height = 'auto'
-    if (msg) t.style.height = `${Math.min(t.scrollHeight + 2, innerHeight * 0.3)}px`
-  }, [msg])
+    el.style.height = 'auto'
+    if (q) el.style.height = `${Math.min(el.scrollHeight + 2, innerHeight * 0.3)}px`
+  }, [q])
+  // Ready to type the moment Timi opens (a phone brings its keyboard up only after a tap).
+  useEffect(() => {
+    if (active) fieldRef.current?.focus({ preventScroll: true })
+  }, [])
   const start = () => {
-    const t = msg.trim()
-    if (!t) return
-    setMsg('')
-    ta.current?.blur()
-    onNew(t)
+    const text = q.trim()
+    if (!text) return
+    setQ('')
+    onNew(text)
   }
-  const searchRef = useRef<HTMLInputElement>(null)
-  // On a computer, / or ⌘K jumps to the search.
+  // On a computer, / or ⌘K jumps to the field.
   useEffect(() => {
     if (!active) return
     const k = (e: KeyboardEvent) => {
@@ -905,86 +882,49 @@ function Home({ onOpen, onOpenAt, onNew, onSample, active, q, setQ }: { onOpen: 
       const typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || (a as HTMLElement).isContentEditable)
       if ((e.key === '/' && !typing) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
         e.preventDefault()
-        searchRef.current?.focus()
+        fieldRef.current?.focus()
       }
     }
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
   }, [active])
   return (
-    <section className={`screen home ${active ? '' : 'away'}`} inert={!active} aria-label={t('All pieces', 'Alle Texte')}>
+    <section ref={homeRef} className={`screen home ${active ? '' : 'away'}`} inert={!active} aria-label={t('All pieces', 'Alle Texte')}>
       <SkyLayers />
       <div className="scroll">
         <div className="wrap">
-          <header className="hero">
-            <p className="kicker">
-              {greeting()}
-              {sky.label ? ` · ${sky.label}` : ''}
-            </p>
-            <h1 className="home-title">Timi</h1>
-          </header>
-          {(docs.length > 0 || q) && (
-            <div className="searchbox">
-              <HugeiconsIcon icon={Search01Icon} />
-              <input
-                ref={searchRef}
-                type="search"
-                enterKeyHint="search"
-                autoComplete="off"
-                spellCheck={false}
-                aria-label={t('Search everything', 'Alles durchsuchen')}
-                placeholder={t('Search everything', 'Alles durchsuchen')}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') setQ('')
-                  if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-                }}
-              />
-              {q && (
-                <button type="button" className="clear" aria-label={t('Clear search', 'Suche leeren')} onClick={() => (setQ(''), searchRef.current?.focus())}>
-                  <HugeiconsIcon icon={Cancel01Icon} />
-                </button>
-              )}
-            </div>
-          )}
-          {!q.trim() && <StartCard onNew={onNew} onSample={onSample} first={!docs.length} />}
           {q.trim() ? (
-            <Results q={q} onOpenAt={onOpenAt} />
+            <Results q={q} onOpenAt={onOpenAt} onNew={start} />
           ) : (
-            docs.length > 0 && (
-              <>
-                <h2 className="rows-head">{t('Your pieces', 'Deine Texte')}</h2>
-                <ul className="rows">
-                  {docs.map((d) => (
-                    <Row key={d.id} d={d} onOpen={onOpen} />
-                  ))}
-                </ul>
-              </>
-            )
+            <ul className="rows">
+              {docs.map((d) => (
+                <Row key={d.id} d={d} onOpen={onOpen} />
+              ))}
+            </ul>
           )}
           <p className="private">{t('Everything stays on this device.', 'Alles bleibt auf diesem Gerät.')}</p>
         </div>
       </div>
       <footer className="composer panel">
         <textarea
-          ref={ta}
+          ref={fieldRef}
           className="msg"
           rows={1}
-          value={msg}
-          aria-label={t('Start a new piece', 'Neuen Text beginnen')}
+          value={q}
+          aria-label={t('Write to start a piece, or search', 'Schreiben für einen neuen Text, oder suchen')}
           autoComplete="off"
-          placeholder={t('Or just start writing', 'Oder einfach losschreiben')}
-          lang={guessLang(msg)}
-          onChange={(e) => setMsg(e.target.value)}
+          placeholder={hello}
+          lang={guessLang(q)}
+          onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
+            if (e.key === 'Escape') setQ('')
             if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer:coarse)').matches && !e.nativeEvent.isComposing) {
               e.preventDefault()
               start()
             }
           }}
         />
-        <button type="button" className="cbtn send" aria-label={t('Start', 'Los')} disabled={!msg.trim()} onPointerDown={(e) => e.preventDefault()} onClick={start}>
+        <button type="button" className="cbtn send" aria-label={t('Start a new piece', 'Neuen Text beginnen')} disabled={!q.trim()} onPointerDown={(e) => e.preventDefault()} onClick={start}>
           <HugeiconsIcon icon={ArrowUp02Icon} />
         </button>
       </footer>
@@ -1009,6 +949,9 @@ export default function App() {
   const [msg, setMsg] = useState(() => sessionStorage.getItem('timi.draft') ?? '')
   const [heading, setHeading] = useState(false)
   const [view, setView] = useState<'home' | 'piece'>('home')
+  const pieceRef = useRef<HTMLElement>(null)
+  const homeRef = useRef<HTMLElement>(null)
+  const fieldRef = useRef<HTMLTextAreaElement>(null)
   const coarse = matchMedia('(pointer:coarse)').matches
 
   // While the screens slide, blurs pause: a moving blur is the costliest thing a phone can draw.
@@ -1018,8 +961,19 @@ export default function App() {
     clearTimeout((slide as unknown as { t?: number }).t)
     ;(slide as unknown as { t?: number }).t = window.setTimeout(() => r.classList.remove('moving'), 460)
   }
+  /**
+   * Puts the caret in a screen's field right away, while the tap is still going on: only then
+   * does a phone bring up its keyboard. The screen is shown first: a hidden one can't be focused.
+   */
+  const ready = (screen: HTMLElement | null, field: HTMLElement | null) => {
+    if (!screen || !field) return
+    screen.inert = false
+    screen.classList.remove('away')
+    field.focus({ preventScroll: true })
+  }
   const open = (id: string) => {
     slide()
+    ready(pieceRef.current, msgRef.current)
     store.setCurrent(id)
     scrollerRef.current!.scrollTop = 0
     setScrolled(false)
@@ -1032,13 +986,16 @@ export default function App() {
     editor?.release()
     setReading(false)
     setTiming(false)
-    setStarter(null)
     msgRef.current?.blur()
     setView('home')
     // Let the slide finish before an empty piece disappears from the list.
     setTimeout(() => store.prune(), 500)
   }
-  const back = () => (history.state?.timi === 'piece' ? history.back() : goHome())
+  const back = () => {
+    ready(homeRef.current, fieldRef.current)
+    if (history.state?.timi === 'piece') history.back()
+    else goHome()
+  }
   const [q, setQ] = useState('')
   /** Open a piece at a found fragment. One from an earlier version can be added back. */
   const openAt = (h: Hit) => {
@@ -1076,25 +1033,14 @@ export default function App() {
     insert({ text: h.block!.text })
     toast(t(`Added from ${qt(h.doc.title || UNTITLED)}`, `Aus ${qt(h.doc.title || UNTITLED)} übernommen`), { action: { label: t('Undo', 'Widerrufen'), onAction: undo } })
   })
-  const [starter, setStarter] = useState<string | null>(null)
-  const pieceRef = useRef<HTMLElement>(null)
-  /** A new piece: from a first thought, from one of the quick starts, or blank. */
-  const startNew = (text?: string, kind?: Starter) => {
+  /** A new piece: from a first thought, or blank. */
+  const startNew = (text?: string) => {
     store.newDoc()
-    if (kind) store.doc().title = kind.title
-    if (text) store.doc().blocks.push({ id: Math.random().toString(36).slice(2, 10), text })
-    if (text || kind) store.save()
-    setStarter(kind?.hint ?? null)
-    open(store.doc().id)
-    if (!text) {
-      // Focus now, while the tap is still going on: only then does a phone bring up its keyboard.
-      const el = pieceRef.current
-      if (el) {
-        el.inert = false
-        el.classList.remove('away')
-      }
-      msgRef.current?.focus({ preventScroll: true })
+    if (text) {
+      store.doc().blocks.push({ id: Math.random().toString(36).slice(2, 10), text })
+      store.save()
     }
+    open(store.doc().id)
   }
   useEffect(() => {
     const pop = () => goHome()
@@ -1164,12 +1110,11 @@ export default function App() {
     editor.added(b.id, false)
     setMsg('')
     setHeading(false)
-    setStarter(null)
   }
 
   return (
     <>
-      <Home active={view === 'home'} onOpen={open} onOpenAt={openAt} onNew={startNew} onSample={() => open(store.addSample())} q={q} setQ={setQ} />
+      <Home active={view === 'home'} onOpen={open} onOpenAt={openAt} onNew={startNew} q={q} setQ={setQ} fieldRef={fieldRef} homeRef={homeRef} />
       <section ref={pieceRef} className={`screen piece ${view === 'piece' ? '' : 'away'}`} inert={view !== 'piece'} aria-label={d.title || UNTITLED}>
       <SkyLayers />
       <main id="scroller" ref={scrollerRef} onScroll={(e) => setScrolled((e.currentTarget as HTMLElement).scrollTop > 70)}>
@@ -1198,7 +1143,7 @@ export default function App() {
           value={msg}
           aria-label={t('New fragment', 'Neues Fragment')}
           autoComplete="off"
-          placeholder={heading ? t('Section heading', 'Abschnittsüberschrift') : (starter ?? t('A thought, or / to reuse', 'Gedanke, oder / zum Wiederholen'))}
+          placeholder={heading ? t('Section heading', 'Abschnittsüberschrift') : t('A thought, or / to reuse', 'Gedanke, oder / zum Wiederholen')}
           lang={guessLang(msg)}
           onChange={(e) => setMsg(e.target.value)}
           onFocus={() => editor?.endEdit()}

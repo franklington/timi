@@ -734,31 +734,22 @@ li.compact .b {
   opacity: 1;
 }
 
-.home .hero {
-  padding: 4px 6px 16px;
-}
-.kicker {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--mute);
-}
-.home-title {
-  margin: 0;
-  font: 800 clamp(28px, 7.4vw, 34px) / 1.1 var(--font-round);
-  letter-spacing: -0.015em;
-}
 .rows {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-radius: 24px;
-  overflow: hidden;
-  border: 1px solid var(--rim);
-  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
+/* Each piece is a card of its own. */
 .row {
   position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid var(--rim);
+  box-shadow: 0 4px 18px rgba(25, 45, 100, 0.08);
+  animation: row-in 0.4s var(--spring) both;
   touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
@@ -766,8 +757,46 @@ li.compact .b {
   cursor: pointer;
   outline: none;
 }
-.row + .row .row-in {
-  border-top: 0.5px solid rgba(127, 127, 127, 0.25);
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+[data-theme='dark'] .row {
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+}
+/* Typing in the field: the first card starts a piece with it. */
+.row.create .row-in {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--blue);
+  color: #fff;
+}
+.row.create .row-in > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.row.create .row-in > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.row.create b {
+  font-size: 17px;
+  font-weight: 650;
+}
+.row.create .create-q {
+  font-size: 15px;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row.create:active .row-in {
+  background: color-mix(in srgb, var(--blue) 85%, #000);
 }
 .row-in {
   position: relative;
@@ -1189,59 +1218,6 @@ li.compact .b {
 }
 
 /* ---------- search ---------- */
-.searchbox {
-  position: relative;
-  display: flex;
-  align-items: center;
-  margin: 0 0 14px;
-}
-.searchbox > svg {
-  position: absolute;
-  left: 13px;
-  width: 18px;
-  height: 18px;
-  color: var(--mute);
-  pointer-events: none;
-}
-.searchbox input {
-  width: 100%;
-  height: 42px;
-  padding: 0 40px 0 40px;
-  border-radius: 14px;
-  border: 1px solid var(--rim);
-  background: var(--panel2);
-  color: inherit;
-  font-size: 17px;
-  outline: none;
-  -webkit-appearance: none;
-  appearance: none;
-}
-.searchbox input::-webkit-search-cancel-button {
-  display: none;
-}
-.searchbox input::placeholder {
-  color: var(--mute);
-}
-.searchbox input:focus {
-  border-color: rgba(26, 108, 255, 0.5);
-}
-.searchbox .clear {
-  position: absolute;
-  right: 6px;
-  width: 30px;
-  height: 30px;
-  border-radius: 999px;
-  border: 0;
-  display: grid;
-  place-items: center;
-  background: rgba(127, 127, 127, 0.18);
-  color: inherit;
-  cursor: pointer;
-}
-.searchbox .clear svg {
-  width: 14px;
-  height: 14px;
-}
 mark {
   background: rgba(255, 196, 0, 0.38);
   color: inherit;
@@ -1353,102 +1329,5 @@ li.found .b {
 .slash-tip {
   padding: 8px 12px;
   font-size: 13px;
-  color: var(--mute);
-}
-
-/* ---------- the invitation on the welcome screen ---------- */
-.start {
-  position: relative;
-  margin: 0 0 22px;
-  padding: 20px 18px 18px;
-  border-radius: 26px;
-  border: 1px solid var(--rim);
-  background:
-    radial-gradient(120% 90% at 100% 0%, rgba(26, 108, 255, 0.13), transparent 60%),
-    radial-gradient(90% 80% at 0% 100%, rgba(255, 159, 10, 0.12), transparent 60%),
-    var(--panel2);
-  box-shadow: var(--shadow);
-  animation: start-in 0.6s var(--spring) both;
-}
-@keyframes start-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.985);
-  }
-}
-.start h2 {
-  margin: 0;
-  font: 800 clamp(22px, 6vw, 26px) / 1.15 var(--font-round);
-  letter-spacing: -0.01em;
-}
-.start p {
-  margin: 6px 0 14px;
-  color: var(--mute);
-  font-size: 15px;
-  line-height: 1.4;
-}
-.start.first {
-  margin-top: 6px;
-  padding: 26px 20px 20px;
-}
-.start.first h2 {
-  font-size: clamp(26px, 7.4vw, 32px);
-}
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 15px;
-  border-radius: 999px;
-  border: 1px solid rgba(26, 108, 255, 0.18);
-  background: rgba(26, 108, 255, 0.09);
-  color: var(--blue);
-  font: 700 15px/1 var(--font-round);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 0.25s var(--spring), background 0.2s;
-}
-[data-theme='dark'] .chip {
-  color: #6ea3ff;
-  background: rgba(80, 140, 255, 0.14);
-  border-color: rgba(110, 163, 255, 0.22);
-}
-.chip:active {
-  transform: scale(0.94);
-  background: rgba(26, 108, 255, 0.18);
-}
-.chip.blank {
-  background: var(--blue);
-  border-color: transparent;
-  color: #fff;
-}
-.chip svg {
-  width: 17px;
-  height: 17px;
-}
-.start-sample {
-  margin: 14px 0 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--blue);
-  font-size: 15px;
-  cursor: pointer;
-}
-[data-theme='dark'] .start-sample {
-  color: #6ea3ff;
-}
-.rows-head {
-  margin: 0 6px 8px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--mute);
 }
