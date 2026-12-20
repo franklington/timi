@@ -32,7 +32,7 @@ import { versions } from './versions'
 import { marks, related, search, terms, type Hit } from './search'
 import { asText, docx, fileName, saveFile } from './docx'
 import { MOODS, sky, type MoodId } from './sky'
-import { de, followsDevice, guessLang, lang, n, setLang, t } from './i18n'
+import { de, guessLang, lang, n, setLang, t } from './i18n'
 
 const UNTITLED = t('Untitled', 'Ohne Titel')
 /** The glass controls: white glass by day, smoky glass on a dark page. */
@@ -127,8 +127,7 @@ function HomeMenu({ onNew, onSample }: { onNew: () => void; onSample: () => void
         <GlassMenuSub>
           <GlassMenuSubTrigger>{t('Language', 'Sprache')}</GlassMenuSubTrigger>
           <GlassMenuSubContent className="w-56">
-            <GlassMenuRadioGroup value={followsDevice() ? 'auto' : lang} onValueChange={(v) => setLang(v as 'de' | 'en' | 'auto')}>
-              <GlassMenuRadioItem value="auto">{t('Like this device', 'Wie das Gerät')}</GlassMenuRadioItem>
+            <GlassMenuRadioGroup value={lang} onValueChange={(v) => v !== lang && setLang(v as 'de' | 'en')}>
               <GlassMenuRadioItem value="de">Deutsch</GlassMenuRadioItem>
               <GlassMenuRadioItem value="en">English</GlassMenuRadioItem>
             </GlassMenuRadioGroup>

@@ -1,18 +1,12 @@
-// Timi speaks German and English. The language follows the device until you choose one in
-// the menu. Texts are written in place, English first: t('Gestures', 'Gesten').
+// Timi speaks English, and German when you choose it in the menu (⋯ → Language). It never
+// guesses from the device: a phone set to English in a German-speaking region stays English.
+// Texts are written in place, English first: t('Gestures', 'Gesten').
 
 export type Lang = 'de' | 'en'
 const KEY = 'timi.lang'
 
 function pick(): Lang {
-  const saved = localStorage.getItem(KEY)
-  if (saved === 'de' || saved === 'en') return saved
-  const prefs = navigator.languages?.length ? navigator.languages : [navigator.language]
-  for (const l of prefs) {
-    if (/^de\b/i.test(l)) return 'de'
-    if (/^en\b/i.test(l)) return 'en'
-  }
-  return 'en'
+  return localStorage.getItem(KEY) === 'de' ? 'de' : 'en'
 }
 
 export const lang: Lang = pick()
@@ -20,16 +14,14 @@ document.documentElement.lang = lang
 // The label CSS writes after a parked fragment.
 document.documentElement.style.setProperty('--parked-label', lang === 'de' ? "' · geparkt'" : "' · parked'")
 export const de = lang === 'de'
-export const followsDevice = () => !localStorage.getItem(KEY)
 
 export const t = (en: string, deText: string) => (de ? deText : en)
 /** One or many: n(3, 'fragment', 'fragments', 'Fragment', 'Fragmente') → "3 fragments". */
 export const n = (k: number, en1: string, enN: string, de1: string, deN: string) => `${k} ${de ? (k === 1 ? de1 : deN) : k === 1 ? en1 : enN}`
 
 /** Switches the language. The page reloads, so every text changes at once. */
-export function setLang(l: Lang | 'auto') {
-  if (l === 'auto') localStorage.removeItem(KEY)
-  else localStorage.setItem(KEY, l)
+export function setLang(l: Lang) {
+  localStorage.setItem(KEY, l)
   location.reload()
 }
 

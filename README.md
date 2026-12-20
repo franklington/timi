@@ -6,7 +6,7 @@ Each thought you send is a fragment; together they make a piece. Hold a fragment
 
 **Find anything.** Search on the welcome screen looks through every piece at once: titles, fragments, parked ideas and fragments that only exist in an earlier version. Type `/` in the message box to reuse a fragment: it suggests ones from your other pieces that fit what you're writing, and searches all of them as you keep typing. A slash anywhere else is just a slash, and `//` writes one at the start.
 
-**Deutsch und Englisch.** Timi speaks the language of your device, or the one you choose under ⋯ → Language. Each fragment is recognised as German or English, so spellcheck and hyphenation fit, and search finds Grüße when you type gruesse or grusse.
+**Deutsch und Englisch.** Timi is in English; choose German under ⋯ → Language. Each fragment is recognised as German or English, so spellcheck and hyphenation fit, and search finds Grüße when you type gruesse or grusse.
 
 **Versions.** Every pause in your editing is kept as a version, so you can go back in time and restore a piece as it was.
 
