@@ -451,13 +451,25 @@ export class Editor {
       this.ui.toast('Copy was blocked. Select the text and copy it by hand.')
     }
   }
-  act(a: string, id: string) {
+  act(a: string, id: string, settled = false) {
     if (this.E) this.endEdit()
     this.release()
     const bl = store.doc().blocks
     const i = store.idx(id)
     if (i < 0) return
     const b = bl[i]
+    if (a === 'park' && !settled) {
+      // The bubble changes its look in place first (blue to parked, or back), and only then
+      // is the change saved and the list redrawn, already looking the way it ends.
+      const li = this.liOf(id)
+      if (li && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        li.classList.toggle('p', !b.p)
+        li.querySelector<HTMLElement>('.b')!.classList.add('restyling')
+        buzz(6)
+        setTimeout(() => this.act('park', id, true), 460)
+        return
+      }
+    }
     if (a === 'edit') return this.beginEdit(id, 'end')
     if (a === 'copy') return void this.copy(b.text)
     if (a === 'below') {
@@ -721,9 +733,10 @@ export class Editor {
           p.li.classList.add('gone')
           setTimeout(() => this.act('del', p.id), 200)
         } else {
+          // Spring back in its own look first; then it turns parked (or back) in place.
           bb.style.transform = ''
           p.li.classList.remove('arm', 'swr')
-          this.act('park', p.id)
+          setTimeout(() => this.act('park', p.id), 320)
         }
       } else {
         p.li.classList.remove('arm', 'swl', 'swr')

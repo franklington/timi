@@ -318,16 +318,27 @@ textarea {
   --r1: 22px;
   --r2: 22px;
   max-width: min(82%, 580px);
-  padding: 9px 15px 10px;
   border-radius: 22px var(--r1) var(--r2) 22px;
   color: #fff;
   cursor: text;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   outline: none;
-  background: linear-gradient(180deg, #3d86ff, #1463f3);
+  /* A flat colour with a highlight on top (not a gradient), so parking can fade it. The
+     dashed border is always there, invisible until a fragment is parked. */
+  background-color: #1f6cf6;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0) 70%);
+  border: 1.5px dashed transparent;
+  padding: 7.5px 13.5px 8.5px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.33), 0 1px 2px rgba(10, 60, 180, 0.2);
-  transition: transform 0.45s var(--spring), box-shadow 0.3s, opacity 0.2s, border-radius 0.2s;
+  transition:
+    transform 0.45s var(--spring),
+    box-shadow 0.3s,
+    opacity 0.2s,
+    border-radius 0.2s,
+    background-color 0.45s ease,
+    border-color 0.45s ease,
+    color 0.45s ease;
 }
 li.lifted,
 li.dragging,
@@ -419,11 +430,21 @@ li.joined .b {
 }
 /* Parked ideas: kept, but outside the speech and its time. */
 li.p .b {
-  background: var(--panel2);
+  background-color: var(--panel2);
+  background-image: none;
   color: var(--mute);
-  border: 1.5px dashed rgba(90, 100, 130, 0.45);
+  border-color: rgba(90, 100, 130, 0.45);
   box-shadow: none;
   caret-color: var(--ink);
+}
+li.p .b::after,
+.b.restyling::after {
+  animation: fade-in 0.45s ease;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }
 li.p .b::after {
   content: ' · parked';
