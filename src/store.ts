@@ -1,4 +1,5 @@
 import { versions, type Version } from './versions'
+import { de, t } from './i18n'
 // Timi's data: every speech lives in this browser's localStorage and nowhere else.
 // The format is the same as the first prototype's, so its backups restore here.
 
@@ -23,22 +24,42 @@ export const splitSentences = (t: string) =>
     .map((s) => s.trim())
     .filter(Boolean)
 
+const SAMPLE = de
+  ? {
+      title: 'Hochzeitsrede',
+      blocks: [
+        { h: true, text: 'Anfang' },
+        { text: 'Guten Abend zusammen. Für alle, die mich nicht kennen: Ich bin schuld, dass die beiden sich kennengelernt haben.' },
+        { text: 'Geschichte: der Campingurlaub, als das Zelt eingestürzt ist und sie einfach gelacht und im Auto geschlafen hat.' },
+        { h: true, text: 'Mitte' },
+        { text: 'Was ich an den beiden am meisten bewundere: Sie machen sich gegenseitig mutiger.' },
+        { text: 'Den Eltern fürs Ausrichten danken. Den Garten erwähnen. Kurz halten.' },
+        { text: 'Vielleicht: der Karaoke-Abend?', p: true },
+        { h: true, text: 'Schluss' },
+        { text: 'Bitte hebt eure Gläser – auf ein Leben voller eingestürzter Zelte, über die man trotzdem lacht.' },
+      ],
+    }
+  : {
+      title: 'Wedding toast',
+      blocks: [
+        { h: true, text: 'Opening' },
+        { text: 'Good evening everyone. For those who don’t know me, I’m the one who introduced these two.' },
+        { text: 'Story: the camping trip where the tent collapsed and she just laughed and slept in the car.' },
+        { h: true, text: 'Middle' },
+        { text: 'What I admire most is how they make each other braver.' },
+        { text: 'Thank the parents for hosting. Mention the garden. Keep it short.' },
+        { text: 'Maybe: the karaoke night?', p: true },
+        { h: true, text: 'Close' },
+        { text: 'Please raise your glasses — to a lifetime of collapsed tents and laughing anyway.' },
+      ],
+    }
+
 const sample = (): Doc => ({
   id: uid(),
-  title: 'Wedding toast',
+  title: SAMPLE.title,
   updated: Date.now(),
   sample: true,
-  blocks: [
-    { id: uid(), h: true, text: 'Opening' },
-    { id: uid(), text: 'Good evening everyone. For those who don’t know me, I’m the one who introduced these two.' },
-    { id: uid(), text: 'Story: the camping trip where the tent collapsed and she just laughed and slept in the car.' },
-    { id: uid(), h: true, text: 'Middle' },
-    { id: uid(), text: 'What I admire most is how they make each other braver.' },
-    { id: uid(), text: 'Thank the parents for hosting. Mention the garden. Keep it short.' },
-    { id: uid(), text: 'Maybe: the karaoke night?', p: true },
-    { id: uid(), h: true, text: 'Close' },
-    { id: uid(), text: 'Please raise your glasses — to a lifetime of collapsed tents and laughing anyway.' },
-  ],
+  blocks: SAMPLE.blocks.map((b) => ({ id: uid(), ...b })),
 })
 
 function load(): State {
@@ -178,7 +199,7 @@ export const store = {
       if (!d || !Array.isArray(d.blocks)) continue
       S.docs.push({
         id: uid(),
-        title: String(d.title || 'Restored speech'),
+        title: String(d.title || t('Restored piece', 'Wiederhergestellter Text')),
         updated: Number(d.updated) || Date.now(),
         blocks: d.blocks.map((b: any) => ({ id: uid(), text: String(b?.text ?? ''), ...(b?.h ? { h: true } : {}), ...(b?.c ? { c: true } : {}), ...(b?.p ? { p: true } : {}) })),
       })

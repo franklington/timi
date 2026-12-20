@@ -16,8 +16,50 @@ export type Hit = {
   score: number
 }
 
-/** Lower case, no accents: "Café" and "cafe" are the same word. */
-export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+/**
+ * Lower case, no accents, and German spelled either way: "Café" is "cafe", "Grüße" is
+ * "Gruesse" and "grusse". Umlauts and their ae / oe / ue spellings fold to the plain vowel,
+ * ß to ss.
+ */
+export const fold = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/([aou])e/g, '$1')
+
+/**
+ * The same folding, one character at a time, remembering where each folded character came
+ * from, so a match in the folded text can be marked in the original.
+ */
+function foldMap(text: string): { f: string; at: number[] } {
+  const ch: string[] = []
+  const from: number[] = []
+  let i = 0
+  for (const c of text) {
+    for (const x of fold1(c)) {
+      ch.push(x)
+      from.push(i)
+    }
+    i += c.length
+  }
+  let f = ''
+  const at: number[] = []
+  for (let k = 0; k < ch.length; k++) {
+    f += ch[k]
+    at.push(from[k])
+    if ((ch[k] === 'a' || ch[k] === 'o' || ch[k] === 'u') && ch[k + 1] === 'e') k++
+  }
+  at.push(text.length)
+  return { f, at }
+}
+const fold1 = (c: string) =>
+  c
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
 
 export const terms = (q: string) => fold(q).split(/\s+/).filter(Boolean)
 
@@ -70,15 +112,16 @@ export function search(q: string, limit = 60): Hit[] {
  * cut to a window around the first match.
  */
 export function marks(text: string, ts: string[], window = 160): [string, boolean][] {
-  const f = fold(text)
-  // Folding can change lengths (rarely); fall back to no marks then.
-  if (f.length !== text.length) return [[text.length > window ? text.slice(0, window) + '…' : text, false]]
+  const { f, at } = foldMap(text)
   const on = new Array<boolean>(text.length).fill(false)
   for (const t of ts) {
-    let at = f.indexOf(t)
-    while (at >= 0) {
-      for (let k = at; k < at + t.length; k++) on[k] = true
-      at = f.indexOf(t, at + t.length)
+    if (!t) continue
+    let k = f.indexOf(t)
+    while (k >= 0) {
+      // A match can end inside one letter that folded to two (ß → ss): mark the whole letter.
+      const end = Math.max(at[k + t.length], at[k + t.length - 1] + 1)
+      for (let x = at[k]; x < end; x++) on[x] = true
+      k = f.indexOf(t, k + t.length)
     }
   }
   let from = 0
@@ -103,11 +146,28 @@ export function marks(text: string, ts: string[], window = 160): [string, boolea
 
 // Words too common to say what a text is about (English and German).
 const STOP = new Set(
+  // (folded like the words they are compared with)
   `the and for are but not you your with this that have from they will would there their what about which when make like just know into than then them these some could other more also only over very after most such here even well were been being does doing because through while where those your yours ours our who whom she her his him its it's i'm i've don't can't
-der die das und ist nicht ein eine einen einem einer eines ich du er sie es wir ihr mit auf für von den dem des sich auch noch nur wie aber oder wenn dann als bei aus nach so zu im in am an um was wer wo hat haben sind war waren wird werden kann mehr sehr schon hier dort diese dieser dieses jetzt immer`.split(/\s+/),
+der die das und ist nicht ein eine einen einem einer eines ich du er sie es wir ihr mit auf für von den dem des sich auch noch nur wie aber oder wenn dann als bei aus nach so zu im in am an um was wer wo hat haben sind war waren wird werden kann mehr sehr schon hier dort diese dieser dieses jetzt immer doch mal man mein meine dein deine uns euch ihm ihn ihnen dass weil über unter zum zur vom beim ins durch gegen ohne ganz alle alles viel viele gibt geht einfach eigentlich`
+    .split(/\s+/)
+    .map((w) => fold(w)),
 )
 
-const wordsOf = (text: string) => fold(text).match(/[\p{L}\p{N}]{3,}/gu)?.filter((w) => !STOP.has(w)) ?? []
+/**
+ * A word without its ending, so "Zelt", "Zelte" and "Zelten", or "tent" and "tents", count as
+ * one word. Rough on purpose: it only has to group words, never to be shown.
+ */
+const ENDINGS = ['ungen', 'ung', 'heit', 'keit', 'ing', 'en', 'er', 'es', 'em', 'ed', 'e', 's', 'n']
+export function stem(w: string) {
+  for (const e of ENDINGS) if (w.length - e.length >= 4 && w.endsWith(e)) return w.slice(0, -e.length)
+  return w
+}
+
+const wordsOf = (text: string) =>
+  fold(text)
+    .match(/[\p{L}\p{N}]{3,}/gu)
+    ?.filter((w) => !STOP.has(w))
+    .map(stem) ?? []
 
 /**
  * Fragments from your other pieces that fit the piece you're writing: they share its rarer

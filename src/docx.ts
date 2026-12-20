@@ -1,5 +1,6 @@
 // A real .docx built in the browser: a tiny zip writer and four XML parts.
 // Nothing is sent anywhere; the speech never leaves the device.
+import { de, t } from './i18n'
 
 import type { Doc } from './store'
 
@@ -72,11 +73,11 @@ const para = (t: string, style = '') =>
 export function docx(d: Doc) {
   const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-  let body = para(d.title || 'Untitled', 'Title')
+  let body = para(d.title || t('Untitled', 'Ohne Titel'), 'Title')
   d.blocks.filter((b) => !b.p).forEach((b) => (body += para(b.text, b.h ? 'Heading1' : '')))
   const parked = d.blocks.filter((b) => b.p)
   if (parked.length) {
-    body += para('Parked ideas', 'Heading1')
+    body += para(t('Parked ideas', 'Geparkte Ideen'), 'Heading1')
     parked.forEach((b) => (body += para(b.text, 'Parked')))
   }
   body += '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>'
@@ -101,7 +102,7 @@ export function docx(d: Doc) {
       name: 'word/styles.xml',
       data:
         X +
-        `<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="26"/><w:szCs w:val="26"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="200" w:line="320" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>` +
+        `<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="26"/><w:szCs w:val="26"/><w:lang w:val="${de ? 'de-DE' : 'en-US'}"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="200" w:line="320" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>` +
         st('Title', 'Title', '<w:spacing w:after="320"/>', '<w:b/><w:sz w:val="52"/><w:szCs w:val="52"/>') +
         st('Heading1', 'heading 1', '<w:keepNext/><w:spacing w:before="400" w:after="120"/><w:outlineLvl w:val="0"/>', '<w:b/><w:color w:val="1A6CFF"/><w:sz w:val="32"/><w:szCs w:val="32"/>') +
         st('Parked', 'Parked idea', '', '<w:i/><w:color w:val="767676"/>') +

@@ -3,6 +3,7 @@
 // the way. The glass around it (action bar, menus, toasts) is React, told through `ui`.
 
 import { store, uid, words, dur, splitSentences, type Block } from './store'
+import { guessLang, t as say } from './i18n'
 
 /** Timings in ms and distances in px, tuned to feel like iOS. */
 export const T = { pressIn: 90, lift: 380, tapSlop: 10, dragSlop: 7, mouseSlop: 4, mergeDwell: 420, mergeJitter: 16, swipe: 78, drop: 440, join: 260 }
@@ -135,12 +136,12 @@ export class Editor {
     if (!bl.length) {
       const e = document.createElement('li')
       e.className = 'empty'
-      e.innerHTML = '<b>Talk to yourself</b><span>Send each thought as its own fragment. Then shape the piece by moving, joining and splitting them.</span>'
+      e.innerHTML = say('<b>Talk to yourself</b><span>Send each thought as its own fragment. Then shape the piece by moving, joining and splitting them.</span>', '<b>Sprich mit dir selbst</b><span>Schick jeden Gedanken als eigenes Fragment. Dann formst du den Text, indem du sie verschiebst, verbindest und teilst.</span>')
       this.list.append(e)
     } else if (d.sample) {
       const h = document.createElement('li')
       h.className = 'hint'
-      h.textContent = 'A sample piece to play with. Tap a fragment to edit it, hold one to move it, pause it over another to join them.'
+      h.textContent = say('A sample piece to play with. Tap a fragment to edit it, hold one to move it, pause it over another to join them.', 'Ein Beispieltext zum Ausprobieren. Tippe auf ein Fragment, um es zu bearbeiten, halte es, um es zu verschieben, und lass es über einem anderen ruhen, um beide zu verbinden.')
       this.list.append(h)
     }
     for (const u of this.units()) {
@@ -153,6 +154,8 @@ export class Editor {
       const tx = document.createElement('span')
       tx.className = 'txt'
       tx.textContent = b.text
+      const lg = guessLang(b.text)
+      if (lg) tx.lang = lg
       if (b.h) {
         li.classList.add('h')
         if (b.c) li.classList.add('c')
@@ -160,7 +163,7 @@ export class Editor {
         c.className = 'chev'
         c.type = 'button'
         c.innerHTML = ic('chev')
-        c.setAttribute('aria-label', (b.c ? 'Unfold' : 'Fold') + ' section')
+        c.setAttribute('aria-label', b.c ? say('Unfold section', 'Abschnitt aufklappen') : say('Fold section', 'Abschnitt einklappen'))
         c.setAttribute('aria-expanded', String(!b.c))
         bb.append(c, tx, document.createElement('small'))
       } else {
@@ -193,7 +196,7 @@ export class Editor {
             n++
             w += words(bl[j].text)
           }
-        li.querySelector('small')!.textContent = n ? `${n} · ${dur(w)}` : 'empty'
+        li.querySelector('small')!.textContent = n ? `${n} · ${dur(w)}` : say('empty', 'leer')
         return
       }
       const solo = (x?: HTMLElement) => !x || x.classList.contains('h') || x.classList.contains('p') !== li.classList.contains('p')
@@ -309,6 +312,9 @@ export class Editor {
     }
     b.text = t
     if (el.textContent !== t) el.textContent = t
+    const lg = guessLang(t)
+    if (lg) el.lang = lg
+    else el.removeAttribute('lang')
     if (t === orig) store.dropSnap()
     else this.save()
     this.meta()
@@ -446,9 +452,9 @@ export class Editor {
   async copy(text: string) {
     try {
       await navigator.clipboard.writeText(text)
-      this.ui.toast('Copied')
+      this.ui.toast(say('Copied', 'Kopiert'))
     } catch {
-      this.ui.toast('Copy was blocked. Select the text and copy it by hand.')
+      this.ui.toast(say('Copy was blocked. Select the text and copy it by hand.', 'Kopieren wurde blockiert. Markiere den Text und kopiere ihn von Hand.'))
     }
   }
   /** Scroll to a fragment and let it glow, unfolding its section if it is folded away. */
@@ -509,7 +515,7 @@ export class Editor {
     }
     if (a === 'park') {
       b.p = !b.p
-      this.ui.toast(b.p ? 'Parked: kept, but left out of the piece' : 'Back in the piece', true)
+      this.ui.toast(b.p ? say('Parked: kept, but left out of the piece', 'Geparkt: bleibt, zählt aber nicht zum Text') : say('Back in the piece', 'Wieder im Text'), true)
     }
     if (a === 'dup') {
       const c = { ...b, id: uid() }
@@ -523,20 +529,20 @@ export class Editor {
         b.text = b.text + ' ' + n.text
         bl.splice(i + 1, 1)
         this.joined = b.id
-        this.ui.toast('Joined', true)
+        this.ui.toast(say('Joined', 'Verbunden'), true)
       }
     }
     if (a === 'split') {
       const parts = splitSentences(b.text)
       bl.splice(i, 1, ...parts.map((t, k) => ({ id: k ? uid() : b.id, text: t, ...(b.p ? { p: true } : {}) })))
-      this.ui.toast(`Split into ${parts.length}`, true)
+      this.ui.toast(say(`Split into ${parts.length}`, `In ${parts.length} geteilt`), true)
     }
     if (a === 'fold') b.c = !b.c
     if (a === 'del') {
       let n = 1
       if (b.h && b.c) while (bl[i + n] && !bl[i + n].h) n++
       bl.splice(i, n)
-      this.ui.toast(n > 1 ? 'Section deleted' : b.h ? 'Heading deleted' : 'Deleted', true)
+      this.ui.toast(n > 1 ? say('Section deleted', 'Abschnitt gelöscht') : b.h ? say('Heading deleted', 'Überschrift gelöscht') : say('Deleted', 'Gelöscht'), true)
     }
     this.save()
     this.render()
@@ -937,7 +943,7 @@ export class Editor {
         this.joined = b.id
         this.save()
         this.settle(b.id, anchor)
-        this.ui.toast('Joined', true)
+        this.ui.toast(say('Joined', 'Verbunden'), true)
       }, T.join)
       return
     }

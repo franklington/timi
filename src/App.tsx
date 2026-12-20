@@ -32,6 +32,11 @@ import { versions } from './versions'
 import { marks, related, search, terms, type Hit } from './search'
 import { asText, docx, fileName, saveFile } from './docx'
 import { MOODS, sky, type MoodId } from './sky'
+import { de, followsDevice, guessLang, lang, n, setLang, t } from './i18n'
+
+const UNTITLED = t('Untitled', 'Ohne Titel')
+/** Quoted the way each language quotes. */
+const qt = (s: string) => (de ? `„${s}“` : `“${s}”`)
 
 const useStore = () => useSyncExternalStore(store.subscribe, store.version)
 
@@ -45,18 +50,18 @@ async function copyText(text: string, ok: string) {
     await navigator.clipboard.writeText(text)
     toast.success(ok)
   } catch {
-    toast.error('Copy was blocked', { description: 'Select the text and copy it by hand.' })
+    toast.error(t('Copy was blocked', 'Kopieren wurde blockiert'), { description: t('Select the text and copy it by hand.', 'Markiere den Text und kopiere ihn von Hand.') })
   }
 }
 
 async function exportWord() {
   const d = store.doc()
   const r = await saveFile(docx(d), fileName(d.title, 'docx'))
-  if (r === 'saved') toast.success('Word file saved', { description: fileName(d.title, 'docx') })
+  if (r === 'saved') toast.success(t('Word file saved', 'Word-Datei gesichert'), { description: fileName(d.title, 'docx') })
 }
 
 function undo() {
-  if (!store.undo()) toast('Nothing to undo')
+  if (!store.undo()) toast(t('Nothing to undo', 'Nichts zu widerrufen'))
 }
 
 function WeatherItem() {
@@ -64,8 +69,8 @@ function WeatherItem() {
   return (
     <GlassMenuCheckboxItem value="weather" checked={sky.weatherOn()} onCheckedChange={(on) => sky.setWeather(Boolean(on))}>
       <span className="flex flex-col leading-tight">
-        Sky follows the weather
-        <span className="text-[12px] font-normal opacity-60">{sky.weatherOn() ? sky.label || 'Looking outside…' : 'Uses your rough location'}</span>
+        {t('Sky follows the weather', 'Himmel folgt dem Wetter')}
+        <span className="text-[12px] font-normal opacity-60">{sky.weatherOn() ? sky.label || t('Looking outside…', 'Ich schaue nach draußen …') : t('Uses your rough location', 'Nutzt deinen ungefähren Standort')}</span>
       </span>
     </GlassMenuCheckboxItem>
   )
@@ -75,8 +80,8 @@ function TiltItem() {
   return (
     <GlassMenuCheckboxItem value="tilt" checked={sky.tiltOn()} onCheckedChange={(on) => void sky.setTilt(Boolean(on))}>
       <span className="flex flex-col leading-tight">
-        Tilt moves the sky
-        <span className="text-[12px] font-normal opacity-60">Uses the motion sensor</span>
+        {t('Tilt moves the sky', 'Neigen bewegt den Himmel')}
+        <span className="text-[12px] font-normal opacity-60">{t('Uses the motion sensor', 'Nutzt den Bewegungssensor')}</span>
       </span>
     </GlassMenuCheckboxItem>
   )
@@ -89,21 +94,21 @@ function HomeMenu({ onNew, onSample }: { onNew: () => void; onSample: () => void
     <GlassMenu tempo="quick">
       <GlassButtonGroup size="lg" aria-label="Timi">
         <GlassMenuTrigger asChild>
-          <GlassButtonGroupItem aria-label="More">
+          <GlassButtonGroupItem aria-label={t('More', 'Mehr')}>
             <HugeiconsIcon icon={MoreHorizontalIcon} />
           </GlassButtonGroupItem>
         </GlassMenuTrigger>
-        <GlassButtonGroupItem aria-label="New piece" onClick={onNew}>
+        <GlassButtonGroupItem aria-label={t('New piece', 'Neuer Text')} onClick={onNew}>
           <HugeiconsIcon icon={PencilEdit02Icon} />
         </GlassButtonGroupItem>
       </GlassButtonGroup>
       <GlassMenuContent align="end" className="max-h-[80dvh] w-72 overflow-y-auto">
-        <GlassMenuItem onSelect={onSample}>Sample piece to try things on</GlassMenuItem>
-        <GlassMenuItem onSelect={() => void helpDialog.open()}>Gestures</GlassMenuItem>
-        <GlassMenuItem onSelect={() => void backupDialog.open()}>Backup and restore</GlassMenuItem>
+        <GlassMenuItem onSelect={onSample}>{t('Sample piece to try things on', 'Beispieltext zum Ausprobieren')}</GlassMenuItem>
+        <GlassMenuItem onSelect={() => void helpDialog.open()}>{t('Gestures', 'Gesten')}</GlassMenuItem>
+        <GlassMenuItem onSelect={() => void backupDialog.open()}>{t('Backup and restore', 'Sichern und wiederherstellen')}</GlassMenuItem>
         <GlassMenuSeparator />
         <GlassMenuSub>
-          <GlassMenuSubTrigger>Background</GlassMenuSubTrigger>
+          <GlassMenuSubTrigger>{t('Background', 'Hintergrund')}</GlassMenuSubTrigger>
           <GlassMenuSubContent className="w-64">
             <GlassMenuRadioGroup value={sky.mood()} onValueChange={(v) => sky.setMood(v as MoodId)}>
               {MOODS.map((m) => (
@@ -117,6 +122,16 @@ function HomeMenu({ onNew, onSample }: { onNew: () => void; onSample: () => void
             {sky.tiltAvailable() && <TiltItem />}
           </GlassMenuSubContent>
         </GlassMenuSub>
+        <GlassMenuSub>
+          <GlassMenuSubTrigger>{t('Language', 'Sprache')}</GlassMenuSubTrigger>
+          <GlassMenuSubContent className="w-56">
+            <GlassMenuRadioGroup value={followsDevice() ? 'auto' : lang} onValueChange={(v) => setLang(v as 'de' | 'en' | 'auto')}>
+              <GlassMenuRadioItem value="auto">{t('Like this device', 'Wie das Gerät')}</GlassMenuRadioItem>
+              <GlassMenuRadioItem value="de">Deutsch</GlassMenuRadioItem>
+              <GlassMenuRadioItem value="en">English</GlassMenuRadioItem>
+            </GlassMenuRadioGroup>
+          </GlassMenuSubContent>
+        </GlassMenuSub>
       </GlassMenuContent>
     </GlassMenu>
   )
@@ -127,38 +142,38 @@ function PieceBar({ onRead, onDeleted, onVersions }: { onRead: () => void; onDel
   const cur = store.doc()
   return (
     <GlassMenu tempo="quick">
-      <GlassButtonGroup size="lg" aria-label="Piece">
-        <GlassButtonGroupItem aria-label="Undo" onClick={undo}>
+      <GlassButtonGroup size="lg" aria-label={t('Piece', 'Text')}>
+        <GlassButtonGroupItem aria-label={t('Undo', 'Widerrufen')} onClick={undo}>
           <HugeiconsIcon icon={Undo02Icon} />
         </GlassButtonGroupItem>
-        <GlassButtonGroupItem aria-label="Read and rehearse" onClick={onRead}>
+        <GlassButtonGroupItem aria-label={t('Read and rehearse', 'Lesen und üben')} onClick={onRead}>
           <HugeiconsIcon icon={BookOpen01Icon} />
         </GlassButtonGroupItem>
         <GlassMenuTrigger asChild>
-          <GlassButtonGroupItem aria-label="More">
+          <GlassButtonGroupItem aria-label={t('More', 'Mehr')}>
             <HugeiconsIcon icon={MoreHorizontalIcon} />
           </GlassButtonGroupItem>
         </GlassMenuTrigger>
       </GlassButtonGroup>
       <GlassMenuContent align="end" className="w-64">
-        <GlassMenuItem onSelect={onVersions}>Versions</GlassMenuItem>
+        <GlassMenuItem onSelect={onVersions}>{t('Versions', 'Versionen')}</GlassMenuItem>
         <GlassMenuSeparator />
-        <GlassMenuItem onSelect={() => void exportWord()}>Save as Word</GlassMenuItem>
-        <GlassMenuItem onSelect={() => void copyText(asText(store.doc()), 'Copied as text')}>Copy as text</GlassMenuItem>
-        <GlassMenuItem onSelect={() => void helpDialog.open()}>Gestures</GlassMenuItem>
+        <GlassMenuItem onSelect={() => void exportWord()}>{t('Save as Word', 'Als Word sichern')}</GlassMenuItem>
+        <GlassMenuItem onSelect={() => void copyText(asText(store.doc()), t('Copied as text', 'Als Text kopiert'))}>{t('Copy as text', 'Als Text kopieren')}</GlassMenuItem>
+        <GlassMenuItem onSelect={() => void helpDialog.open()}>{t('Gestures', 'Gesten')}</GlassMenuItem>
         <GlassMenuSeparator />
         <GlassMenuItem
           destructive
           onSelect={async () => {
             if (await confirmDelete()) {
-              const name = cur.title || 'Untitled'
+              const name = cur.title || UNTITLED
               store.deleteDoc(cur.id)
               onDeleted()
-              toast(`Deleted “${name}”`, { action: { label: 'Undo', onAction: undo } })
+              toast(t(`Deleted ${qt(name)}`, `${qt(name)} gelöscht`), { action: { label: t('Undo', 'Widerrufen'), onAction: undo } })
             }
           }}
         >
-          Delete this piece
+          {t('Delete this piece', 'Diesen Text löschen')}
         </GlassMenuItem>
       </GlassMenuContent>
     </GlassMenu>
@@ -169,20 +184,20 @@ function Dialogs() {
   const cur = store.doc()
   const backupRef = useRef<HTMLTextAreaElement>(null)
   const restore = () => {
-    const n = store.restore(backupRef.current?.value ?? '')
-    if (n < 0) toast.error('That isn’t a Timi backup', { description: 'Paste the whole text you copied with Copy Backup.' })
-    else toast.success(`Added ${n} piece${n === 1 ? '' : 's'}`)
+    const k = store.restore(backupRef.current?.value ?? '')
+    if (k < 0) toast.error(t('That isn’t a Timi backup', 'Das ist keine Timi-Sicherung'), { description: t('Paste the whole text you copied with Copy Backup.', 'Füge den ganzen Text ein, den du mit „Sicherung kopieren“ kopiert hast.') })
+    else toast.success(n(k, 'piece added', 'pieces added', 'Text hinzugefügt', 'Texte hinzugefügt'))
   }
   return (
     <>
       <GlassDialog alert controller={confirmDelete.controller}>
         <GlassDialogContent>
-          <GlassDialogTitle>Delete “{cur.title || 'Untitled'}”?</GlassDialogTitle>
-          <GlassDialogDescription>All its fragments go with it. You can undo it right after.</GlassDialogDescription>
+          <GlassDialogTitle>{t(`Delete ${qt(cur.title || UNTITLED)}?`, `${qt(cur.title || UNTITLED)} löschen?`)}</GlassDialogTitle>
+          <GlassDialogDescription>{t('All its fragments go with it. You can undo it right after.', 'Alle seine Fragmente gehen mit. Du kannst es gleich danach widerrufen.')}</GlassDialogDescription>
           <GlassDialogFooter>
-            <GlassDialogClose>Cancel</GlassDialogClose>
+            <GlassDialogClose>{t('Cancel', 'Abbrechen')}</GlassDialogClose>
             <GlassDialogClose variant="solid" value="confirm">
-              Delete
+              {t('Delete', 'Löschen')}
             </GlassDialogClose>
           </GlassDialogFooter>
         </GlassDialogContent>
@@ -190,22 +205,22 @@ function Dialogs() {
 
       <GlassDialog controller={backupDialog}>
         <GlassDialogContent>
-          <GlassDialogTitle>Backup and Restore</GlassDialogTitle>
-          <GlassDialogDescription>Everything you write lives only on this device. Copy a backup to keep it safe or to move it to another device, and paste one here to add its pieces.</GlassDialogDescription>
+          <GlassDialogTitle>{t('Backup and Restore', 'Sichern und wiederherstellen')}</GlassDialogTitle>
+          <GlassDialogDescription>{t('Everything you write lives only on this device. Copy a backup to keep it safe or to move it to another device, and paste one here to add its pieces.', 'Alles, was du schreibst, liegt nur auf diesem Gerät. Kopiere eine Sicherung, um sie aufzubewahren oder auf ein anderes Gerät zu bringen. Füge hier eine ein, um ihre Texte hinzuzufügen.')}</GlassDialogDescription>
             <textarea
               ref={backupRef}
               rows={3}
-              aria-label="Backup to restore"
-              placeholder="Paste a backup"
+              aria-label={t('Backup to restore', 'Sicherung zum Wiederherstellen')}
+              placeholder={t('Paste a backup', 'Sicherung hier einfügen')}
               className="mt-3 w-full resize-none rounded-2xl border border-black/10 bg-white/50 p-3 font-mono text-base text-neutral-900 outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] dark:border-white/15 dark:bg-black/20 dark:text-white"
             />
             <GlassDialogFooter>
-              <GlassDialogClose>Cancel</GlassDialogClose>
-              <GlassDialogClose onClick={() => void copyText(store.backup(), 'Backup copied')}>
-                Copy Backup
+              <GlassDialogClose>{t('Cancel', 'Abbrechen')}</GlassDialogClose>
+              <GlassDialogClose onClick={() => void copyText(store.backup(), t('Backup copied', 'Sicherung kopiert'))}>
+                {t('Copy Backup', 'Sicherung kopieren')}
               </GlassDialogClose>
               <GlassDialogClose variant="solid" onClick={restore}>
-                Restore
+                {t('Restore', 'Wiederherstellen')}
               </GlassDialogClose>
             </GlassDialogFooter>
         </GlassDialogContent>
@@ -213,9 +228,9 @@ function Dialogs() {
 
       <GlassDialog controller={helpDialog}>
         <GlassDialogContent>
-          <GlassDialogTitle>Gestures</GlassDialogTitle>
+          <GlassDialogTitle>{t('Gestures', 'Gesten')}</GlassDialogTitle>
           <div className="min-h-0 overflow-y-auto">
-            <dl className="mt-2 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2 text-left text-[14px] leading-snug">
+            <dl className="mt-2 grid grid-cols-[minmax(6.5rem,auto)_1fr] gap-x-3 gap-y-2 text-left text-[14px] leading-snug">
               {GESTURES.map(([k, v]) => (
                 <div key={k} className="contents">
                   <dt className="font-semibold">{k}</dt>
@@ -225,7 +240,7 @@ function Dialogs() {
             </dl>
           </div>
           <GlassDialogFooter>
-            <GlassDialogClose variant="solid">Done</GlassDialogClose>
+            <GlassDialogClose variant="solid">{t('Done', 'Fertig')}</GlassDialogClose>
           </GlassDialogFooter>
         </GlassDialogContent>
       </GlassDialog>
@@ -233,18 +248,32 @@ function Dialogs() {
   )
 }
 
-const GESTURES: [string, string][] = [
-  ['Tap', 'Edit the fragment where it is.'],
-  ['Return', 'A new line. Return twice splits the fragment there.'],
-  ['Backspace', 'At the very start: join it to the one above.'],
-  ['Hold', 'Lift it: actions appear above it.'],
-  ['Hold and drag', 'Move it. The others make room.'],
-  ['Drop onto', 'Pause over the middle of another fragment until it rings blue, then let go: they join.'],
-  ['Swipe left', 'Delete.'],
-  ['Swipe right', 'Park an idea: kept, but left out of the piece and its time.'],
-  ['Heading arrow', 'Fold a section, then drag it as one piece.'],
-  ['Computer', 'Click to edit, drag with the mouse, right-click for actions, ↑ ↓ at a fragment’s edge to move between fragments, Ctrl+Z to undo.'],
-]
+const GESTURES: [string, string][] = de
+  ? [
+      ['Tippen', 'Das Fragment direkt bearbeiten.'],
+      ['Return', 'Eine neue Zeile. Zweimal Return teilt das Fragment dort.'],
+      ['Löschtaste', 'Ganz am Anfang: mit dem Fragment darüber verbinden.'],
+      ['Halten', 'Anheben: darüber erscheinen Aktionen.'],
+      ['Halten und ziehen', 'Verschieben. Die anderen machen Platz.'],
+      ['Ablegen auf', 'Über der Mitte eines anderen Fragments warten, bis es blau umrandet ist, dann loslassen: die beiden verbinden sich.'],
+      ['Nach links wischen', 'Löschen.'],
+      ['Nach rechts wischen', 'Eine Idee parken: Sie bleibt, zählt aber nicht zum Text und seiner Dauer.'],
+      ['Pfeil am Abschnitt', 'Einen Abschnitt einklappen und ihn dann als Ganzes ziehen.'],
+      ['Computer', 'Klicken zum Bearbeiten, mit der Maus ziehen, Rechtsklick für Aktionen, ↑ ↓ am Rand eines Fragments springt zum nächsten, Strg+Z widerruft.'],
+    ]
+  : [
+      ['Tap', 'Edit the fragment where it is.'],
+      ['Return', 'A new line. Return twice splits the fragment there.'],
+      ['Backspace', 'At the very start: join it to the one above.'],
+      ['Hold', 'Lift it: actions appear above it.'],
+      ['Hold and drag', 'Move it. The others make room.'],
+      ['Drop onto', 'Pause over the middle of another fragment until it rings blue, then let go: they join.'],
+      ['Swipe left', 'Delete.'],
+      ['Swipe right', 'Park an idea: kept, but left out of the piece and its time.'],
+      ['Heading arrow', 'Fold a section, then drag it as one piece.'],
+      ['Computer', 'Click to edit, drag with the mouse, right-click for actions, ↑ ↓ at a fragment’s edge to move between fragments, Ctrl+Z to undo.'],
+    ]
+
 
 /* ---------- the action bar over a held bubble ---------- */
 function ActionBar({ id, rect, editor }: { id: string; rect: DOMRect; editor: Editor }) {
@@ -293,25 +322,25 @@ function ActionBar({ id, rect, editor }: { id: string; rect: DOMRect; editor: Ed
   return (
     <div ref={ref} className="actionbar fixed z-40" style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0, visibility: pos ? 'visible' : 'hidden' }}>
       <GlassDropdownMenu>
-        <GlassButtonGroup aria-label="Fragment actions" size="lg">
+        <GlassButtonGroup aria-label={t('Fragment actions', 'Fragment-Aktionen')} size="lg">
           {b.h ? (
             <>
-              <GlassButtonGroupItem onClick={() => act('fold')}>{b.c ? 'Unfold' : 'Fold'}</GlassButtonGroupItem>
-              <GlassButtonGroupItem onClick={() => act('edit')}>Rename</GlassButtonGroupItem>
+              <GlassButtonGroupItem onClick={() => act('fold')}>{b.c ? t('Unfold', 'Aufklappen') : t('Fold', 'Einklappen')}</GlassButtonGroupItem>
+              <GlassButtonGroupItem onClick={() => act('edit')}>{t('Rename', 'Umbenennen')}</GlassButtonGroupItem>
             </>
           ) : (
             <>
-              {canSplit && <GlassButtonGroupItem onClick={() => act('split')}>Split</GlassButtonGroupItem>}
-              {canJoin && <GlassButtonGroupItem onClick={() => act('join')}>Join</GlassButtonGroupItem>}
-              <GlassButtonGroupItem onClick={() => act('park')}>{b.p ? 'Unpark' : 'Park'}</GlassButtonGroupItem>
+              {canSplit && <GlassButtonGroupItem onClick={() => act('split')}>{t('Split', 'Teilen')}</GlassButtonGroupItem>}
+              {canJoin && <GlassButtonGroupItem onClick={() => act('join')}>{t('Join', 'Verbinden')}</GlassButtonGroupItem>}
+              <GlassButtonGroupItem onClick={() => act('park')}>{b.p ? t('Unpark', 'Zurückholen') : t('Park', 'Parken')}</GlassButtonGroupItem>
             </>
           )}
           <GlassButtonGroupSeparator />
-          <GlassButtonGroupItem aria-label={b.h && b.c ? 'Delete section' : 'Delete'} className="text-red-600 dark:text-red-400" onClick={() => act('del')}>
+          <GlassButtonGroupItem aria-label={b.h && b.c ? t('Delete section', 'Abschnitt löschen') : t('Delete', 'Löschen')} className="text-red-600 dark:text-red-400" onClick={() => act('del')}>
             <HugeiconsIcon icon={Delete02Icon} />
           </GlassButtonGroupItem>
           <GlassDropdownMenuTrigger asChild>
-            <GlassButtonGroupItem aria-label="More actions">
+            <GlassButtonGroupItem aria-label={t('More actions', 'Weitere Aktionen')}>
               <HugeiconsIcon icon={MoreHorizontalIcon} />
             </GlassButtonGroupItem>
           </GlassDropdownMenuTrigger>
@@ -319,21 +348,21 @@ function ActionBar({ id, rect, editor }: { id: string; rect: DOMRect; editor: Ed
         <GlassDropdownMenuContent align="end">
           {!b.h && (
             <GlassDropdownMenuItem onSelect={() => act('edit')}>
-              <HugeiconsIcon icon={TextIcon} /> Edit
+              <HugeiconsIcon icon={TextIcon} /> {t('Edit', 'Bearbeiten')}
             </GlassDropdownMenuItem>
           )}
           <GlassDropdownMenuItem onSelect={() => act('below')}>
-            <HugeiconsIcon icon={Add01Icon} /> Add below
+            <HugeiconsIcon icon={Add01Icon} /> {t('Add below', 'Darunter einfügen')}
           </GlassDropdownMenuItem>
           <GlassDropdownMenuItem onSelect={() => act('head')}>
-            <HugeiconsIcon icon={b.h ? TextIcon : Heading01Icon} /> {b.h ? 'Make normal text' : 'Make heading'}
+            <HugeiconsIcon icon={b.h ? TextIcon : Heading01Icon} /> {b.h ? t('Make normal text', 'Zu normalem Text') : t('Make heading', 'Zur Überschrift')}
           </GlassDropdownMenuItem>
           <GlassDropdownMenuItem onSelect={() => act('dup')}>
-            <HugeiconsIcon icon={Copy01Icon} /> Duplicate
+            <HugeiconsIcon icon={Copy01Icon} /> {t('Duplicate', 'Duplizieren')}
           </GlassDropdownMenuItem>
           <GlassDropdownMenuSeparator />
           <GlassDropdownMenuItem onSelect={() => act('copy')}>
-            <HugeiconsIcon icon={Copy01Icon} /> Copy text
+            <HugeiconsIcon icon={Copy01Icon} /> {t('Copy text', 'Text kopieren')}
           </GlassDropdownMenuItem>
         </GlassDropdownMenuContent>
       </GlassDropdownMenu>
@@ -366,13 +395,13 @@ function ReadView({ onClose }: { onClose: () => void }) {
   const s = Math.floor(ms / 1000)
   const shown = d.blocks.filter((b) => !b.p)
   return (
-    <div className={`readview fixed inset-0 z-30 overflow-y-auto ${leaving ? 'leaving' : ''}`} role="dialog" aria-modal="true" aria-label={`Read ${d.title || 'Untitled'}`}>
+    <div className={`readview fixed inset-0 z-30 overflow-y-auto ${leaving ? 'leaving' : ''}`} role="dialog" aria-modal="true" aria-label={t(`Read ${d.title || UNTITLED}`, `${d.title || UNTITLED} lesen`)}>
       <div className="readbar">
-        <button type="button" className="pill icon" aria-label="Close" onClick={close}>
+        <button type="button" className="pill icon" aria-label={t('Close', 'Schließen')} onClick={close}>
           <HugeiconsIcon icon={Cancel01Icon} />
         </button>
         <div className="flex-1" />
-        <button type="button" className="pill icon" aria-label="Copy as text" onClick={() => void copyText(asText(d), 'Copied as text')}>
+        <button type="button" className="pill icon" aria-label={t('Copy as text', 'Als Text kopieren')} onClick={() => void copyText(asText(d), t('Copied as text', 'Als Text kopiert'))}>
           <HugeiconsIcon icon={Copy01Icon} />
         </button>
         <button type="button" className="pill" onClick={() => void exportWord()}>
@@ -380,18 +409,18 @@ function ReadView({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       <article className="mx-auto max-w-[680px] px-6 pb-[calc(140px+env(safe-area-inset-bottom))]">
-        <h1 className="m-0 font-round text-[34px] leading-[1.1] font-extrabold tracking-tight">{d.title || 'Untitled'}</h1>
+        <h1 className="m-0 font-round text-[34px] leading-[1.1] font-extrabold tracking-tight">{d.title || UNTITLED}</h1>
         <p className="mt-2 mb-8 text-[15px] text-[var(--mute)]">
-          {w} words · aim for about {dur(w)}
+          {t(`${w} words · aim for about ${dur(w)}`, `${w} Wörter · etwa ${dur(w)}`)}
         </p>
-        {!shown.length && <p className="text-[var(--mute)]">Nothing here yet.</p>}
+        {!shown.length && <p className="text-[var(--mute)]">{t('Nothing here yet.', 'Noch nichts da.')}</p>}
         {shown.map((b) =>
           b.h ? (
             <h2 key={b.id} className="mt-9 mb-2 font-round text-[15px] font-extrabold text-[#1a6cff]">
               {b.text}
             </h2>
           ) : (
-            <p key={b.id} className="mt-0 mb-4 text-[20px] leading-[1.6] whitespace-pre-wrap">
+            <p key={b.id} lang={guessLang(b.text)} className="mt-0 mb-4 text-[20px] leading-[1.6] whitespace-pre-wrap hyphens-auto">
               {b.text}
             </p>
           ),
@@ -402,14 +431,14 @@ function ReadView({ onClose }: { onClose: () => void }) {
           <span className="font-round text-[26px] font-extrabold tabular-nums" aria-live="off">
             {Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}
           </span>
-          <span className="text-[13px] text-[var(--mute)]">of ≈{dur(w)}</span>
+          <span className="text-[13px] text-[var(--mute)]">{t('of', 'von')} ≈{dur(w)}</span>
           <button type="button" className="pill blue" onClick={() => setRun((r) => !r)}>
             <HugeiconsIcon icon={run ? PauseIcon : PlayIcon} />
-            {run ? 'Pause' : ms ? 'Resume' : 'Rehearse'}
+            {run ? t('Pause', 'Pause') : ms ? t('Resume', 'Weiter') : t('Rehearse', 'Üben')}
           </button>
           {ms > 0 && !run && (
             <button type="button" className="pill" onClick={() => setMs(0)}>
-              Reset
+              {t('Reset', 'Zurücksetzen')}
             </button>
           )}
         </div>
@@ -419,16 +448,18 @@ function ReadView({ onClose }: { onClose: () => void }) {
 }
 
 /* ---------- versions: a time machine for the piece ---------- */
-function stamp(t: number) {
-  const d = new Date(t)
+function stamp(at: number) {
+  const d = new Date(at)
   const now = new Date()
   const days = Math.round((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 864e5)
-  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-  if (days === 0) return `Today, ${time}`
-  if (days === 1) return `Yesterday, ${time}`
-  if (days < 7) return `${d.toLocaleDateString(undefined, { weekday: 'long' })}, ${time}`
-  return `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) })}, ${time}`
+  const time = d.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' })
+  if (days === 0) return `${t('Today', 'Heute')}, ${time}`
+  if (days === 1) return `${t('Yesterday', 'Gestern')}, ${time}`
+  if (days < 7) return `${d.toLocaleDateString(lang, { weekday: 'long' })}, ${time}`
+  return `${d.toLocaleDateString(lang, { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) })}, ${time}`
 }
+
+const days = (t: number) => Math.round((new Date(new Date().toDateString()).getTime() - new Date(new Date(t).toDateString()).getTime()) / 864e5)
 
 function Versions({ onClose }: { onClose: () => void }) {
   const d = store.doc()
@@ -467,31 +498,32 @@ function Versions({ onClose }: { onClose: () => void }) {
   })
   const restore = () => {
     store.restoreVersion(d.id, v)
-    toast(`Back to ${stamp(v.t).toLowerCase().startsWith('today') ? 'the version from ' + stamp(v.t).slice(7) : stamp(v.t)}`, { action: { label: 'Undo', onAction: undo } })
+    const at = days(v.t) < 2 ? stamp(v.t).replace(/^./, (c) => c.toLowerCase()) : stamp(v.t)
+    toast(t(`Back to the version from ${at}`, `Version von ${at} wiederhergestellt`), { action: { label: t('Undo', 'Widerrufen'), onAction: undo } })
     close()
   }
   return (
-    <div className={`tm fixed inset-0 z-30 ${leaving ? 'leaving' : ''}`} role="dialog" aria-modal="true" aria-label="Versions">
+    <div className={`tm fixed inset-0 z-30 ${leaving ? 'leaving' : ''}`} role="dialog" aria-modal="true" aria-label={t('Versions', 'Versionen')}>
       <div className="readbar">
-        <button type="button" className="pill icon" aria-label="Close" onClick={close}>
+        <button type="button" className="pill icon" aria-label={t('Close', 'Schließen')} onClick={close}>
           <HugeiconsIcon icon={Cancel01Icon} />
         </button>
-        <b className="tm-head">Versions</b>
+        <b className="tm-head">{t('Versions', 'Versionen')}</b>
         <div className="w-10" />
       </div>
       <div className="tm-stage">
         {i > 0 && <div className="tm-ghost g2" aria-hidden="true" />}
         {i > 0 && <div className="tm-ghost g1" aria-hidden="true" />}
         <article key={i} className={`tm-card ${dir}`} aria-live="polite">
-          <h2 className="tm-title">{v.title || 'Untitled'}</h2>
-          {!v.blocks.length && <p className="tm-empty">Empty</p>}
+          <h2 className="tm-title">{v.title || UNTITLED}</h2>
+          {!v.blocks.length && <p className="tm-empty">{t('Empty', 'Leer')}</p>}
           {v.blocks.map((b, k) =>
             b.h ? (
               <h3 key={k} className="tm-h">
                 {b.text}
               </h3>
             ) : (
-              <p key={k} className={`tm-f ${b.p ? 'parked' : ''} ${!isNow && !nowTexts.has(b.text) ? 'only' : ''}`}>
+              <p key={k} lang={guessLang(b.text)} className={`tm-f ${b.p ? 'parked' : ''} ${!isNow && !nowTexts.has(b.text) ? 'only' : ''}`}>
                 {b.text}
               </p>
             ),
@@ -500,14 +532,14 @@ function Versions({ onClose }: { onClose: () => void }) {
       </div>
       <div className="tm-foot panel">
         <div className="tm-when">
-          <b>{isNow ? 'Now' : stamp(v.t)}</b>
+          <b>{isNow ? t('Now', 'Jetzt') : stamp(v.t)}</b>
           <span>
-            {v.blocks.filter((b) => !b.h).length} fragments · {w} words
-            {!isNow && (gone || added) ? ` · ${gone ? `${gone} not in your text now` : ''}${gone && added ? ', ' : ''}${added ? `${added} added since` : ''}` : ''}
+            {n(v.blocks.filter((b) => !b.h).length, 'fragment', 'fragments', 'Fragment', 'Fragmente')} · {n(w, 'word', 'words', 'Wort', 'Wörter')}
+            {!isNow && (gone || added) ? ` · ${gone ? t(`${gone} not in your text now`, `${gone} nicht mehr im Text`) : ''}${gone && added ? ', ' : ''}${added ? t(`${added} added since`, `${added} seitdem dazu`) : ''}` : ''}
           </span>
         </div>
         <div className="tm-scrub">
-          <button type="button" className="pill icon" aria-label="Earlier" disabled={i === 0} onClick={() => go(i - 1)}>
+          <button type="button" className="pill icon" aria-label={t('Earlier', 'Früher')} disabled={i === 0} onClick={() => go(i - 1)}>
             <HugeiconsIcon icon={ArrowLeft01Icon} />
           </button>
           <input
@@ -517,20 +549,20 @@ function Versions({ onClose }: { onClose: () => void }) {
             max={stops.length - 1}
             step={1}
             value={i}
-            aria-label="Point in time"
-            aria-valuetext={isNow ? 'Now' : stamp(v.t)}
+            aria-label={t('Point in time', 'Zeitpunkt')}
+            aria-valuetext={isNow ? t('Now', 'Jetzt') : stamp(v.t)}
             onChange={(e) => go(Number(e.target.value))}
             style={{ ['--p' as string]: `${stops.length > 1 ? (i / (stops.length - 1)) * 100 : 100}%` }}
           />
-          <button type="button" className="pill icon" aria-label="Later" disabled={isNow} onClick={() => go(i + 1)}>
+          <button type="button" className="pill icon" aria-label={t('Later', 'Später')} disabled={isNow} onClick={() => go(i + 1)}>
             <HugeiconsIcon icon={ArrowRight01Icon} />
           </button>
         </div>
         {stops.length < 2 ? (
-          <p className="tm-note">No earlier versions yet. They appear as you write: one for every pause in your edits, kept on this device.</p>
+          <p className="tm-note">{t('No earlier versions yet. They appear as you write: one for every pause in your edits, kept on this device.', 'Noch keine früheren Versionen. Sie entstehen beim Schreiben: eine bei jeder Pause, gespeichert auf diesem Gerät.')}</p>
         ) : (
           <button type="button" className="pill blue wide" disabled={isNow} onClick={restore}>
-            {isNow ? 'This is your piece now' : 'Restore this version'}
+            {isNow ? t('This is your piece now', 'So sieht dein Text jetzt aus') : t('Restore this version', 'Diese Version wiederherstellen')}
           </button>
         )}
       </div>
@@ -552,8 +584,8 @@ function TitleField({ editor }: { editor: Editor | null }) {
       id="title"
       ref={ref}
       role="textbox"
-      aria-label="Title"
-      aria-placeholder="Untitled"
+      aria-label={t('Title', 'Titel')}
+      aria-placeholder={UNTITLED}
       data-empty={d.title ? undefined : ''}
       contentEditable="plaintext-only"
       suppressContentEditableWarning
@@ -608,10 +640,10 @@ function Marked({ text, ts, window }: { text: string; ts: string[]; window?: num
 }
 
 function hitKind(h: Hit) {
-  if (!h.block) return 'Title'
-  if (h.earlier) return `Earlier version · ${when(h.earlier)}`
-  if (h.block.h) return 'Section'
-  if (h.block.p) return 'Parked'
+  if (!h.block) return t('Title', 'Titel')
+  if (h.earlier) return `${t('Earlier version', 'Frühere Version')} · ${when(h.earlier)}`
+  if (h.block.h) return t('Section', 'Abschnitt')
+  if (h.block.p) return t('Parked', 'Geparkt')
   return ''
 }
 
@@ -621,21 +653,21 @@ function Results({ q, onOpenAt }: { q: string; onOpenAt: (h: Hit) => void }) {
   if (!hits.length)
     return (
       <div className="home-empty">
-        <b>Nothing found</b>
-        <span>No piece, fragment or earlier version contains “{q.trim()}”.</span>
+        <b>{t('Nothing found', 'Nichts gefunden')}</b>
+        <span>{t(`No piece, fragment or earlier version contains ${qt(q.trim())}.`, `Kein Text, kein Fragment und keine frühere Version enthält ${qt(q.trim())}.`)}</span>
       </div>
     )
   return (
-    <ul className="rows results" aria-label={`${hits.length} results`}>
+    <ul className="rows results" aria-label={n(hits.length, 'result', 'results', 'Treffer', 'Treffer')}>
       {hits.map((h, k) => (
         <li key={k} className="row" tabIndex={0} role="link" onClick={() => onOpenAt(h)} onKeyDown={(e) => e.key === 'Enter' && onOpenAt(h)}>
           <div className="row-in">
             <div className="row-top">
-              <b>{h.block ? h.doc.title || 'Untitled' : <Marked text={h.doc.title} ts={ts} />}</b>
+              <b>{h.block ? h.doc.title || UNTITLED : <Marked text={h.doc.title} ts={ts} />}</b>
               <time>{hitKind(h)}</time>
             </div>
             {h.block && (
-              <p className={h.block.p || h.earlier ? 'dim' : ''}>
+              <p lang={guessLang(h.block.text)} className={h.block.p || h.earlier ? 'dim' : ''}>
                 <Marked text={h.block.text} ts={ts} />
               </p>
             )}
@@ -647,13 +679,16 @@ function Results({ q, onOpenAt }: { q: string; onOpenAt: (h: Hit) => void }) {
 }
 
 /**
- * Type / in the message box to reuse a fragment from any of your pieces. Before you type a
- * word, it suggests fragments related to the piece you're writing; after the slash, it
- * searches everything. Choose one and a copy joins your piece.
+ * Type / at the start of the message box to reuse a fragment from any of your pieces. Before
+ * you type a word, it suggests fragments related to the piece you're writing; after the
+ * slash, it searches everything. Choose one and a copy joins your piece.
  * ↑ ↓ to move, Return or Tab to choose, Escape to close.
+ *
+ * A slash anywhere else is just a slash ("Rede/Toast"). To begin with one, type // or a slash
+ * and a space; and when nothing matches, sending sends what you typed.
  */
 function useFinder(msg: string, docId: string, onPick: (h: Hit) => void) {
-  const open = msg.startsWith('/')
+  const open = /^\/(?![/\s])/.test(msg) || msg === '/'
   const q = open ? msg.slice(1) : ''
   const ts = terms(q)
   const rel = open && !ts.length ? related(docId) : null
@@ -662,53 +697,63 @@ function useFinder(msg: string, docId: string, onPick: (h: Hit) => void) {
   const [active, setActive] = useState(0)
   useEffect(() => setActive(0), [q])
   const onKey = (e: React.KeyboardEvent) => {
-    if (!open) return false
+    if (!open || !items.length) return false
     if (e.key === 'ArrowDown') setActive((a) => Math.min(items.length - 1, a + 1))
     else if (e.key === 'ArrowUp') setActive((a) => Math.max(0, a - 1))
-    else if ((e.key === 'Enter' || e.key === 'Tab') && items.length && !e.nativeEvent.isComposing) onPick(items[active])
+    else if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey && !e.nativeEvent.isComposing) onPick(items[active])
     else return false
     e.preventDefault()
     return true
   }
-  const label = rel ? (rel.recent ? 'Recent, from your other pieces' : 'Related to this piece') : 'From your pieces'
+  const label = rel ? (rel.recent ? t('Recent, from your other pieces', 'Zuletzt, aus deinen anderen Texten') : t('Related to this piece', 'Passt zu diesem Text')) : t('From your pieces', 'Aus deinen Texten')
+  const tip = !items.length
+    ? t('Send writes it as it is. To begin with a slash, type //.', 'Senden schreibt es so, wie es dasteht. Für einen Schrägstrich am Anfang tippe //.')
+    : ts.length
+      ? t('Choose one to add a copy. To write a slash, type //.', 'Wähle eins, um eine Kopie einzufügen. Für einen Schrägstrich tippe //.')
+      : t('Keep typing to search all your pieces, or type // to write a slash.', 'Tippe weiter, um alle Texte zu durchsuchen, oder // für einen Schrägstrich.')
   const menu = open ? (
-    <div className="slash" role="listbox" aria-label="Reuse a fragment" onPointerDown={(e) => e.preventDefault()}>
+    <div className="slash" role="listbox" aria-label={t('Reuse a fragment', 'Fragment wiederverwenden')} onPointerDown={(e) => e.preventDefault()}>
       {items.length > 0 && <div className="slash-label">{label}</div>}
       {items.map((h, k) => (
         <div key={k} role="option" aria-selected={k === active} className={`slash-item frag ${k === active ? 'on' : ''}`} onClick={() => onPick(h)} onPointerEnter={() => setActive(k)}>
           <span className="slash-from">
-            {h.doc.title || 'Untitled'}
+            {h.doc.title || UNTITLED}
             {hitKind(h) ? ` · ${hitKind(h)}` : ''}
           </span>
-          <span className="slash-text">
+          <span className="slash-text" lang={guessLang(h.block!.text)}>
             <Marked text={h.block!.text} ts={markWith} window={110} />
           </span>
         </div>
       ))}
-      {!items.length && <div className="slash-none">{ts.length ? `No fragment contains “${q.trim()}”.` : 'Nothing to reuse yet: your other pieces are empty.'}</div>}
-      <div className="slash-tip">{ts.length ? 'Choose one to add a copy to this piece.' : 'Keep typing after the slash to search all your pieces.'}</div>
+      {!items.length && <div className="slash-none">{ts.length ? t(`No fragment contains ${qt(q.trim())}.`, `Kein Fragment enthält ${qt(q.trim())}.`) : t('Nothing to reuse yet: your other pieces are empty.', 'Noch nichts zum Wiederverwenden: Deine anderen Texte sind leer.')}</div>}
+      <div className="slash-tip">{tip}</div>
     </div>
   ) : null
-  return { open, menu, onKey }
+  /** What sending writes: // at the start stands for one slash. */
+  const literal = (text: string) => text.replace(/^\/\//, '/')
+  return { open, picking: open && items.length > 0, menu, onKey, literal }
 }
 
 /* ---------- the welcome screen: every piece, newest first ---------- */
+const T = t
 function when(t: number) {
   const d = new Date(t)
   const now = new Date()
   const days = Math.round((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 864e5)
-  if (Date.now() - t < 6e4) return 'Now'
-  if (days === 0) return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-  if (days === 1) return 'Yesterday'
-  if (days < 7) return d.toLocaleDateString(undefined, { weekday: 'long' })
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) })
+  if (Date.now() - t < 6e4) return T('Now', 'Jetzt')
+  if (days === 0) return d.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' })
+  if (days === 1) return T('Yesterday', 'Gestern')
+  if (days < 7) return d.toLocaleDateString(lang, { weekday: 'long' })
+  return d.toLocaleDateString(lang, { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) })
 }
 
 function greeting() {
   const now = new Date()
   const h = now.getHours()
-  const part = h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 22 ? 'evening' : 'night'
-  return `${now.toLocaleDateString('en', { weekday: 'long' })} ${part}`
+  const k = h < 5 ? 0 : h < 12 ? 1 : h < 17 ? 2 : h < 22 ? 3 : 0
+  // German makes one word of it: Sonntagmorgen.
+  if (de) return `${now.toLocaleDateString('de', { weekday: 'long' })}${['nacht', 'morgen', 'nachmittag', 'abend'][k]}`
+  return `${now.toLocaleDateString('en', { weekday: 'long' })} ${['night', 'morning', 'afternoon', 'evening'][k]}`
 }
 
 function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
@@ -751,7 +796,7 @@ function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
           setTimeout(() => {
             store.deleteDoc(d.id)
             store.prune()
-            toast(`Deleted “${d.title || 'Untitled'}”`, { action: { label: 'Undo', onAction: undo } })
+            toast(t(`Deleted ${qt(d.title || UNTITLED)}`, `${qt(d.title || UNTITLED)} gelöscht`), { action: { label: t('Undo', 'Widerrufen'), onAction: undo } })
           }, 240)
         } else set(0, true)
       }}
@@ -759,16 +804,16 @@ function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen(d.id))}
       tabIndex={0}
       role="link"
-      aria-label={`${d.title || 'Untitled'}, ${st.blocks} fragments, ${when(d.updated)}`}
+      aria-label={`${d.title || UNTITLED}, ${n(st.blocks, 'fragment', 'fragments', 'Fragment', 'Fragmente')}, ${when(d.updated)}`}
     >
       <div className="row-in">
         <div className="row-top">
-          <b>{d.title || 'Untitled'}</b>
+          <b>{d.title || UNTITLED}</b>
           <time>{when(d.updated)}</time>
         </div>
-        <p>{first ? first.text : 'Empty'}</p>
+        <p lang={first ? guessLang(first.text) : undefined}>{first ? first.text : t('Empty', 'Leer')}</p>
         <small>
-          {st.blocks} fragment{st.blocks === 1 ? '' : 's'} · about {st.time}
+          {n(st.blocks, 'fragment', 'fragments', 'Fragment', 'Fragmente')} · {t('about', 'etwa')} {st.time}
         </small>
       </div>
       <span className="row-del" aria-hidden="true">
@@ -778,7 +823,60 @@ function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
   )
 }
 
-function Home({ onOpen, onOpenAt, onNew, onSample, active, q, setQ }: { onOpen: (id: string) => void; onOpenAt: (h: Hit) => void; onNew: (text?: string) => void; onSample: () => void; active: boolean; q: string; setQ: (q: string) => void }) {
+/* ---------- starting something new ---------- */
+type Starter = { title: string; hint: string }
+const STARTERS: Starter[] = de
+  ? [
+      { title: 'Rede', hint: 'Womit fängst du an?' },
+      { title: 'Trinkspruch', hint: 'Auf wen hebst du das Glas?' },
+      { title: 'Präsentation', hint: 'Was sollen alle danach wissen?' },
+      { title: 'Brief', hint: 'An wen schreibst du?' },
+      { title: 'Gedanken', hint: 'Was geht dir durch den Kopf?' },
+    ]
+  : [
+      { title: 'Speech', hint: 'How do you want to begin?' },
+      { title: 'Toast', hint: 'Who are you raising a glass to?' },
+      { title: 'Presentation', hint: 'What should everyone know afterwards?' },
+      { title: 'Letter', hint: 'Who are you writing to?' },
+      { title: 'Notes to self', hint: 'What’s going through your head?' },
+    ]
+const PROMPTS = de
+  ? ['Was möchtest du sagen?', 'Was liegt dir auf der Zunge?', 'Worüber willst du heute sprechen?', 'Ein Gedanke reicht für den Anfang.', 'Wem willst du etwas sagen?']
+  : ['What do you want to say?', 'What’s on the tip of your tongue?', 'What do you want to talk about today?', 'One thought is enough to begin.', 'Who do you want to say something to?']
+
+/** The invitation at the top of the welcome screen: a question, and a few ways in. */
+function StartCard({ onNew, onSample, first }: { onNew: (text?: string, kind?: Starter) => void; onSample: () => void; first: boolean }) {
+  // A new question every few hours, the same one while you look.
+  const prompt = PROMPTS[Math.floor(Date.now() / 108e5) % PROMPTS.length]
+  return (
+    <section className={`start ${first ? 'first' : ''}`} aria-label={t('Start something new', 'Etwas Neues beginnen')}>
+      <h2>{prompt}</h2>
+      <p>
+        {first
+          ? t('Write one thought at a time, as if texting yourself. Every thought becomes a fragment you can move, join and split later.', 'Schreib Gedanke für Gedanke, als würdest du dir selbst schreiben. Jeder Gedanke wird ein Fragment, das du später verschieben, verbinden und teilen kannst.')
+          : t('Begin with a thought. Order comes later.', 'Fang mit einem Gedanken an. Ordnung kommt später.')}
+      </p>
+      <div className="chips">
+        <button type="button" className="chip blank" onClick={() => onNew()}>
+          <HugeiconsIcon icon={PencilEdit02Icon} />
+          {t('Blank', 'Leer')}
+        </button>
+        {STARTERS.map((s) => (
+          <button key={s.title} type="button" className="chip" onClick={() => onNew(undefined, s)}>
+            {s.title}
+          </button>
+        ))}
+      </div>
+      {first && (
+        <button type="button" className="start-sample" onClick={onSample}>
+          {t('Or look around in a sample piece first', 'Oder schau dich erst in einem Beispieltext um')}
+        </button>
+      )}
+    </section>
+  )
+}
+
+function Home({ onOpen, onOpenAt, onNew, onSample, active, q, setQ }: { onOpen: (id: string) => void; onOpenAt: (h: Hit) => void; onNew: (text?: string, kind?: Starter) => void; onSample: () => void; active: boolean; q: string; setQ: (q: string) => void }) {
   useStore()
   useSyncExternalStore(sky.subscribe, () => sky.label)
   const docs = store.state.docs.filter((d) => d.blocks.length || d.title.trim()).sort((a, b) => b.updated - a.updated)
@@ -812,7 +910,7 @@ function Home({ onOpen, onOpenAt, onNew, onSample, active, q, setQ }: { onOpen: 
     return () => removeEventListener('keydown', k)
   }, [active])
   return (
-    <section className={`screen home ${active ? '' : 'away'}`} inert={!active} aria-label="All pieces">
+    <section className={`screen home ${active ? '' : 'away'}`} inert={!active} aria-label={t('All pieces', 'Alle Texte')}>
       <SkyLayers />
       <div className="scroll">
         <div className="wrap">
@@ -823,44 +921,47 @@ function Home({ onOpen, onOpenAt, onNew, onSample, active, q, setQ }: { onOpen: 
             </p>
             <h1 className="home-title">Timi</h1>
           </header>
-          <div className="searchbox">
-            <HugeiconsIcon icon={Search01Icon} />
-            <input
-              ref={searchRef}
-              type="search"
-              enterKeyHint="search"
-              autoComplete="off"
-              spellCheck={false}
-              aria-label="Search everything"
-              placeholder="Search everything"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') setQ('')
-                if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-              }}
-            />
-            {q && (
-              <button type="button" className="clear" aria-label="Clear search" onClick={() => (setQ(''), searchRef.current?.focus())}>
-                <HugeiconsIcon icon={Cancel01Icon} />
-              </button>
-            )}
-          </div>
-          {q.trim() ? (
-            <Results q={q} onOpenAt={onOpenAt} />
-          ) : docs.length ? (
-            <ul className="rows">
-              {docs.map((d) => (
-                <Row key={d.id} d={d} onOpen={onOpen} />
-              ))}
-            </ul>
-          ) : (
-            <div className="home-empty">
-              <b>Nothing here yet</b>
-              <span>Write a first thought below. Each thought becomes a fragment you can move, join and split.</span>
+          {(docs.length > 0 || q) && (
+            <div className="searchbox">
+              <HugeiconsIcon icon={Search01Icon} />
+              <input
+                ref={searchRef}
+                type="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                spellCheck={false}
+                aria-label={t('Search everything', 'Alles durchsuchen')}
+                placeholder={t('Search everything', 'Alles durchsuchen')}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setQ('')
+                  if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+                }}
+              />
+              {q && (
+                <button type="button" className="clear" aria-label={t('Clear search', 'Suche leeren')} onClick={() => (setQ(''), searchRef.current?.focus())}>
+                  <HugeiconsIcon icon={Cancel01Icon} />
+                </button>
+              )}
             </div>
           )}
-          <p className="private">Everything stays on this device.</p>
+          {!q.trim() && <StartCard onNew={onNew} onSample={onSample} first={!docs.length} />}
+          {q.trim() ? (
+            <Results q={q} onOpenAt={onOpenAt} />
+          ) : (
+            docs.length > 0 && (
+              <>
+                <h2 className="rows-head">{t('Your pieces', 'Deine Texte')}</h2>
+                <ul className="rows">
+                  {docs.map((d) => (
+                    <Row key={d.id} d={d} onOpen={onOpen} />
+                  ))}
+                </ul>
+              </>
+            )
+          )}
+          <p className="private">{t('Everything stays on this device.', 'Alles bleibt auf diesem Gerät.')}</p>
         </div>
       </div>
       <footer className="composer panel">
@@ -869,9 +970,10 @@ function Home({ onOpen, onOpenAt, onNew, onSample, active, q, setQ }: { onOpen: 
           className="msg"
           rows={1}
           value={msg}
-          aria-label="Start a new piece"
+          aria-label={t('Start a new piece', 'Neuen Text beginnen')}
           autoComplete="off"
-          placeholder="Start with a thought"
+          placeholder={t('Or just start with a thought', 'Oder fang einfach mit einem Gedanken an')}
+          lang={guessLang(msg)}
           onChange={(e) => setMsg(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer:coarse)').matches && !e.nativeEvent.isComposing) {
@@ -880,7 +982,7 @@ function Home({ onOpen, onOpenAt, onNew, onSample, active, q, setQ }: { onOpen: 
             }
           }}
         />
-        <button type="button" className="cbtn send" aria-label="Start" disabled={!msg.trim()} onPointerDown={(e) => e.preventDefault()} onClick={start}>
+        <button type="button" className="cbtn send" aria-label={t('Start', 'Los')} disabled={!msg.trim()} onPointerDown={(e) => e.preventDefault()} onClick={start}>
           <HugeiconsIcon icon={ArrowUp02Icon} />
         </button>
       </footer>
@@ -928,6 +1030,8 @@ export default function App() {
     editor?.release()
     setReading(false)
     setTiming(false)
+    setStarter(null)
+    msgRef.current?.blur()
     setView('home')
     // Let the slide finish before an empty piece disappears from the list.
     setTimeout(() => store.prune(), 500)
@@ -942,9 +1046,9 @@ export default function App() {
     if (h.earlier) {
       setTimeout(
         () =>
-          toast('This fragment is from an earlier version', {
+          toast(t('This fragment is from an earlier version', 'Dieses Fragment stammt aus einer früheren Version'), {
             description: b.text.length > 80 ? b.text.slice(0, 80) + '…' : b.text,
-            action: { label: 'Add it back', onAction: () => insert({ text: b.text, ...(b.h ? { h: true } : {}) }, true) },
+            action: { label: t('Add it back', 'Wieder einfügen'), onAction: () => insert({ text: b.text, ...(b.h ? { h: true } : {}) }, true) },
           }),
         450,
       )
@@ -968,16 +1072,27 @@ export default function App() {
   const slash = useFinder(msg, store.state.cur, (h) => {
     setMsg('')
     insert({ text: h.block!.text })
-    toast(`Added from “${h.doc.title || 'Untitled'}”`, { action: { label: 'Undo', onAction: undo } })
+    toast(t(`Added from ${qt(h.doc.title || UNTITLED)}`, `Aus ${qt(h.doc.title || UNTITLED)} übernommen`), { action: { label: t('Undo', 'Widerrufen'), onAction: undo } })
   })
-  const startNew = (text?: string) => {
+  const [starter, setStarter] = useState<string | null>(null)
+  const pieceRef = useRef<HTMLElement>(null)
+  /** A new piece: from a first thought, from one of the quick starts, or blank. */
+  const startNew = (text?: string, kind?: Starter) => {
     store.newDoc()
-    if (text) {
-      store.doc().blocks.push({ id: Math.random().toString(36).slice(2, 10), text })
-      store.save()
-    }
+    if (kind) store.doc().title = kind.title
+    if (text) store.doc().blocks.push({ id: Math.random().toString(36).slice(2, 10), text })
+    if (text || kind) store.save()
+    setStarter(kind?.hint ?? null)
     open(store.doc().id)
-    if (!text && !coarse) setTimeout(() => msgRef.current?.focus(), 450)
+    if (!text) {
+      // Focus now, while the tap is still going on: only then does a phone bring up its keyboard.
+      const el = pieceRef.current
+      if (el) {
+        el.inert = false
+        el.classList.remove('away')
+      }
+      msgRef.current?.focus({ preventScroll: true })
+    }
   }
   useEffect(() => {
     const pop = () => goHome()
@@ -989,7 +1104,7 @@ export default function App() {
     const e = new Editor(listRef.current!, scrollerRef.current!, {
       hold: (id, el) => setHeld({ id, rect: el.getBoundingClientRect() }),
       release: () => setHeld(null),
-      toast: (m, u) => (u ? toast(m, { action: { label: 'Undo', onAction: undo } }) : toast(m)),
+      toast: (m, u) => (u ? toast(m, { action: { label: t('Undo', 'Widerrufen'), onAction: undo } }) : toast(m)),
       bottomInset: () => (composerRef.current?.offsetHeight ?? 70) + 10 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb')) || 0),
     })
     setEditor(e)
@@ -1035,7 +1150,7 @@ export default function App() {
   }, [editor, view])
 
   const send = () => {
-    const t = msg.trim()
+    const t = slash.literal(msg.trim())
     if (!t || !editor) return
     if (editor.E) editor.endEdit()
     store.snap()
@@ -1047,30 +1162,31 @@ export default function App() {
     editor.added(b.id, false)
     setMsg('')
     setHeading(false)
+    setStarter(null)
   }
 
   return (
     <>
       <Home active={view === 'home'} onOpen={open} onOpenAt={openAt} onNew={startNew} onSample={() => open(store.addSample())} q={q} setQ={setQ} />
-      <section className={`screen piece ${view === 'piece' ? '' : 'away'}`} inert={view !== 'piece'} aria-label={d.title || 'Untitled'}>
+      <section ref={pieceRef} className={`screen piece ${view === 'piece' ? '' : 'away'}`} inert={view !== 'piece'} aria-label={d.title || UNTITLED}>
       <SkyLayers />
       <main id="scroller" ref={scrollerRef} onScroll={(e) => setScrolled((e.currentTarget as HTMLElement).scrollTop > 70)}>
         <div className="wrap">
           <section className="hero">
             <TitleField editor={editor} />
             <p className="stats">
-              {stats.blocks} fragment{stats.blocks === 1 ? '' : 's'} · {stats.words} words · about {stats.time}
-              {stats.parked ? ` · ${stats.parked} parked` : ''}
+              {n(stats.blocks, 'fragment', 'fragments', 'Fragment', 'Fragmente')} · {n(stats.words, 'word', 'words', 'Wort', 'Wörter')} · {t('about', 'etwa')} {stats.time}
+              {stats.parked ? ` · ${t(`${stats.parked} parked`, `${stats.parked} geparkt`)}` : ''}
             </p>
           </section>
-          <ul id="list" ref={listRef} aria-label="Fragments" />
+          <ul id="list" ref={listRef} aria-label={t('Fragments', 'Fragmente')} />
         </div>
       </main>
 
 
       <footer id="composer" ref={composerRef} className="composer panel">
         {slash.menu}
-        <button type="button" className="cbtn" aria-label="Send as section heading" aria-pressed={heading} onPointerDown={(e) => e.preventDefault()} onClick={() => setHeading((h) => !h)}>
+        <button type="button" className="cbtn" aria-label={t('Send as section heading', 'Als Abschnittsüberschrift senden')} aria-pressed={heading} onPointerDown={(e) => e.preventDefault()} onClick={() => setHeading((h) => !h)}>
           <HugeiconsIcon icon={Heading01Icon} />
         </button>
         <textarea
@@ -1078,9 +1194,10 @@ export default function App() {
           ref={msgRef}
           rows={1}
           value={msg}
-          aria-label="New fragment"
+          aria-label={t('New fragment', 'Neues Fragment')}
           autoComplete="off"
-          placeholder={heading ? 'Section heading' : 'Add a thought, or / to reuse one'}
+          placeholder={heading ? t('Section heading', 'Abschnittsüberschrift') : (starter ?? t('Add a thought, or / to reuse one', 'Ein Gedanke – oder / für ein früheres Fragment'))}
+          lang={guessLang(msg)}
           onChange={(e) => setMsg(e.target.value)}
           onFocus={() => editor?.endEdit()}
           onKeyDown={(e) => {
@@ -1092,7 +1209,7 @@ export default function App() {
             }
           }}
         />
-        <button type="button" className="cbtn send" aria-label="Send" disabled={!msg.trim() || slash.open} onPointerDown={(e) => e.preventDefault()} onClick={send}>
+        <button type="button" className="cbtn send" aria-label={t('Send', 'Senden')} disabled={!msg.trim() || slash.picking} onPointerDown={(e) => e.preventDefault()} onClick={send}>
           <HugeiconsIcon icon={ArrowUp02Icon} />
         </button>
       </footer>
@@ -1103,14 +1220,14 @@ export default function App() {
       <div className="edge" aria-hidden="true" />
       <nav className={`topbar ${view}`}>
         <div className="slot left" inert={view !== 'piece'}>
-          <GlassButtonGroup size="lg" aria-label="Back">
-            <GlassButtonGroupItem aria-label="All pieces" onClick={back}>
+          <GlassButtonGroup size="lg" aria-label={t('Back', 'Zurück')}>
+            <GlassButtonGroupItem aria-label={t('All pieces', 'Alle Texte')} onClick={back}>
               <HugeiconsIcon icon={ArrowLeft01Icon} />
             </GlassButtonGroupItem>
           </GlassButtonGroup>
         </div>
         <div className={`mini ${scrolled && view === 'piece' ? 'on' : ''}`} aria-hidden={!scrolled || view !== 'piece'}>
-          <span className="panel">{d.title || 'Untitled'}</span>
+          <span className="panel">{d.title || UNTITLED}</span>
         </div>
         <div className="right">
           <div className="slot for-home" inert={view !== 'home'}>

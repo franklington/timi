@@ -4,6 +4,7 @@
 // Privacy: the weather is off until you choose it. Then your position is rounded to about 10 km
 // before it is sent to Open-Meteo (no account, no key, no cookies), at most every 30 minutes.
 // Nothing you write is ever sent.
+import { t } from './i18n'
 
 type RGB = [number, number, number]
 type Mood = { at: number; c: [string, string, string]; bg: string }
@@ -23,14 +24,14 @@ const DAY: Mood[] = [
 
 /** Fixed looks you can choose instead of following the day. `at` is the hour it borrows. */
 export const MOODS = [
-  { id: 'auto', name: 'Follows the day', at: -1 },
-  { id: 'dawn', name: 'Dawn', at: 7 },
-  { id: 'morning', name: 'Morning', at: 10 },
-  { id: 'midday', name: 'Midday', at: 13 },
-  { id: 'afternoon', name: 'Afternoon', at: 17 },
-  { id: 'dusk', name: 'Dusk', at: 19.5 },
-  { id: 'night', name: 'Night', at: 23 },
-  { id: 'plain', name: 'Plain', at: -2 },
+  { id: 'auto', name: t('Follows the day', 'Folgt dem Tag'), at: -1 },
+  { id: 'dawn', name: t('Dawn', 'Morgengrauen'), at: 7 },
+  { id: 'morning', name: t('Morning', 'Morgen'), at: 10 },
+  { id: 'midday', name: t('Midday', 'Mittag'), at: 13 },
+  { id: 'afternoon', name: t('Afternoon', 'Nachmittag'), at: 17 },
+  { id: 'dusk', name: t('Dusk', 'Abenddämmerung'), at: 19.5 },
+  { id: 'night', name: t('Night', 'Nacht'), at: 23 },
+  { id: 'plain', name: t('Plain', 'Schlicht'), at: -2 },
 ] as const
 export type MoodId = (typeof MOODS)[number]['id']
 const PLAIN: Mood = { at: 0, c: ['#dfe4ec', '#e9e5ee', '#e1e9e7'], bg: '#eef0f4' }
@@ -133,10 +134,10 @@ export const sky = {
 
   async fetchWeather(ask: boolean) {
     if (!this.weatherOn()) return
-    const cached = JSON.parse(localStorage.getItem(WCACHE) || 'null') as { w: Weather; label: string; t: number } | null
+    const cached = JSON.parse(localStorage.getItem(WCACHE) || 'null') as { w: Weather; label: string; code?: number; t: number } | null
     if (cached && Date.now() - cached.t < 30 * 6e4) {
       this.weather = cached.w
-      this.label = cached.label
+      this.label = cached.code !== undefined ? kind(cached.code)[1] : cached.label
       return this.update()
     }
     if (!('geolocation' in navigator)) return
@@ -151,7 +152,7 @@ export const sky = {
     if (!pos) {
       if (ask) {
         this.setWeather(false)
-        this.emit('Location wasn’t allowed, so the sky follows the time of day only.')
+        this.emit(t('Location wasn’t allowed, so the sky follows the time of day only.', 'Der Standort wurde nicht erlaubt, also folgt der Himmel nur der Tageszeit.'))
       }
       return
     }
@@ -160,10 +161,11 @@ export const sky = {
     try {
       const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code`, { referrerPolicy: 'no-referrer', credentials: 'omit' })
       const j = await r.json()
-      const [w, label] = kind(Number(j?.current?.weather_code))
+      const code = Number(j?.current?.weather_code)
+      const [w, label] = kind(code)
       this.weather = w
       this.label = label
-      localStorage.setItem(WCACHE, JSON.stringify({ w, label, t: Date.now() }))
+      localStorage.setItem(WCACHE, JSON.stringify({ w, label, code, t: Date.now() }))
       this.update()
     } catch {
       /* offline: keep the sky as it is */
@@ -207,7 +209,7 @@ export const sky = {
       // iPhone and iPad: a one-time Allow, which Safari only shows from a tap.
       const r = await (DeviceOrientationEvent as unknown as { requestPermission: () => Promise<string> }).requestPermission().catch(() => 'denied')
       if (r !== 'granted') {
-        this.emit('Motion wasn’t allowed. You can allow it later in Safari’s website settings.')
+        this.emit(t('Motion wasn’t allowed. You can allow it later in Safari’s website settings.', 'Bewegung wurde nicht erlaubt. Du kannst es später in den Website-Einstellungen von Safari erlauben.'))
         return
       }
     }
@@ -230,12 +232,12 @@ export const sky = {
 
 // WMO weather codes, as Open-Meteo reports them.
 function kind(code: number): [Weather, string] {
-  if (code <= 1) return ['clear', code === 0 ? 'Clear' : 'Mostly clear']
-  if (code <= 3) return ['clouds', code === 2 ? 'Partly cloudy' : 'Cloudy']
-  if (code === 45 || code === 48) return ['fog', 'Fog']
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return ['snow', 'Snow']
-  if (code >= 95) return ['storm', 'Thunderstorm']
-  if (code >= 51) return ['rain', code < 60 ? 'Drizzle' : 'Rain']
+  if (code <= 1) return ['clear', code === 0 ? t('Clear', 'Klar') : t('Mostly clear', 'Überwiegend klar')]
+  if (code <= 3) return ['clouds', code === 2 ? t('Partly cloudy', 'Teils bewölkt') : t('Cloudy', 'Bewölkt')]
+  if (code === 45 || code === 48) return ['fog', t('Fog', 'Nebel')]
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return ['snow', t('Snow', 'Schnee')]
+  if (code >= 95) return ['storm', t('Thunderstorm', 'Gewitter')]
+  if (code >= 51) return ['rain', code < 60 ? t('Drizzle', 'Nieselregen') : t('Rain', 'Regen')]
   return ['clear', '']
 }
 
