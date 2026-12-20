@@ -752,7 +752,8 @@ export class Editor {
     P.li.classList.add('lifted')
     buzz(10)
     this.noClick = Date.now()
-    if (P.type !== 'mouse') this.hold(P.id)
+    // The actions come when the finger lets go (see end): while it is down, the bubble is only
+    // lifted, ready to be dragged, and nothing is drawn over the page under the finger.
   }
   private end(cancel: boolean) {
     const p = this.P
@@ -792,6 +793,8 @@ export class Editor {
       this.P = null
       this.noClick = Date.now()
       p.li.classList.remove('lifted')
+      // Held and let go without moving: now its actions appear.
+      if (!cancel && p.type !== 'mouse') this.hold(p.id)
     }
   }
 
