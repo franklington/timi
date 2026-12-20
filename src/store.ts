@@ -13,8 +13,12 @@ export const WPM = 130
 export const uid = () => Math.random().toString(36).slice(2, 10)
 export const words = (s: string) => (s.match(/\S+/g) || []).length
 export const spoken = (b: Block) => !b.h && !b.p
-export const dur = (w: number) => {
-  const s = Math.round((w / WPM) * 60)
+/** A fragment of nothing but line breaks is a pause: a second for each break. */
+export const pauseOf = (text: string) => (!text.trim() && text.includes('\n') ? text.split('\n').length - 1 : 0)
+export const pauseLabel = (n: number) => `${t('Pause', 'Pause')} · ${n} s`
+/** How long words (and pauses, in seconds) take to say. */
+export const dur = (w: number, pause = 0) => {
+  const s = Math.round((w / WPM) * 60) + pause
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`
 }
 export const splitSentences = (t: string) =>
@@ -223,7 +227,8 @@ export const store = {
   stats(d: Doc = store.doc()) {
     const sp = d.blocks.filter(spoken)
     const w = sp.reduce((a, b) => a + words(b.text), 0)
-    return { blocks: sp.length, words: w, parked: d.blocks.filter((b) => b.p).length, time: dur(w) }
+    const pause = sp.reduce((a, b) => a + pauseOf(b.text), 0)
+    return { blocks: sp.length, words: w, pause, parked: d.blocks.filter((b) => b.p).length, time: dur(w, pause) }
   },
   emit() {
     version++

@@ -2,7 +2,7 @@
 // swipe). Plain DOM on purpose: it runs at 60 fps under a finger and React would only get in
 // the way. The glass around it (action bar, menus, toasts) is React, told through `ui`.
 
-import { store, uid, words, dur, splitSentences, type Block } from './store'
+import { store, uid, words, dur, splitSentences, pauseOf, pauseLabel, type Block } from './store'
 import { guessLang, t as say } from './i18n'
 import { GATHER, gatherPage } from '@/components/liquid-glass/glass-gather'
 
@@ -173,6 +173,11 @@ export class Editor {
       } else {
         bb.append(tx)
         if (b.p) li.classList.add('p')
+        const n = pauseOf(b.text)
+        if (n) {
+          li.classList.add('pause')
+          bb.dataset.pause = pauseLabel(n)
+        }
         li.insertAdjacentHTML('beforeend', `<span class="sw l">${ic('del')}</span><span class="sw r">${ic('park')}</span>`)
       }
       if (this.fresh && u.ids.includes(this.fresh)) li.classList.add('new')
@@ -195,12 +200,14 @@ export class Editor {
       if (b.h) {
         let n = 0
         let w = 0
+        let pause = 0
         for (let j = store.idx(b.id) + 1; j < bl.length && !bl[j].h; j++)
           if (!bl[j].p) {
             n++
             w += words(bl[j].text)
+            pause += pauseOf(bl[j].text)
           }
-        li.querySelector('small')!.textContent = n ? `${n} · ${dur(w)}` : say('empty', 'leer')
+        li.querySelector('small')!.textContent = n ? `${n} · ${dur(w, pause)}` : say('empty', 'leer')
         return
       }
       const solo = (x?: HTMLElement) => !x || x.classList.contains('h') || x.classList.contains('p') !== li.classList.contains('p')
@@ -291,8 +298,9 @@ export class Editor {
   }
   private reveal(li: HTMLElement) {
     const r = li.getBoundingClientRect()
-    const vh = visualViewport ? visualViewport.height : innerHeight
-    const bottom = vh - this.ui.bottomInset() - 24
+    // bottomInset counts from the layout's bottom and includes the keyboard, so measure from
+    // there: the visual viewport already leaves the keyboard out, and would count it twice.
+    const bottom = innerHeight - this.ui.bottomInset() - 24
     const top = 90
     if (r.bottom > bottom) this.scroller.scrollBy({ top: r.bottom - bottom, behavior: 'smooth' })
     else if (r.top < top) this.scroller.scrollBy({ top: r.top - top, behavior: 'smooth' })
@@ -306,7 +314,10 @@ export class Editor {
     el.contentEditable = 'false'
     li?.classList.remove('editing')
     if (!b) return
-    const t = plain(el).trim()
+    // Nothing but line breaks: a pause, kept as one break per second.
+    const n = b.h ? 0 : pauseOf(plain(el))
+    const t = n ? '\n'.repeat(n) : plain(el).trim()
+    this.markPause(el, n)
     if (!t) {
       store.doc().blocks.splice(store.idx(id), 1)
       this.save()
@@ -322,6 +333,15 @@ export class Editor {
     if (t === orig) store.dropSnap()
     else this.save()
     this.meta()
+  }
+  /** Shows a fragment as a pause of `n` seconds, or as text when `n` is 0. */
+  private markPause(el: HTMLElement, n: number) {
+    const li = el.closest('li')
+    const bb = el.closest<HTMLElement>('.b')
+    if (!li || !bb) return
+    li.classList.toggle('pause', n > 0)
+    if (n) bb.dataset.pause = pauseLabel(n)
+    else delete bb.dataset.pause
   }
   /** Rebuild the list in the middle of an edit (a split, a join) without the blur ending it. */
   private relayout(fn: () => void) {
@@ -348,10 +368,18 @@ export class Editor {
         return
       }
       if (e.key === 'Enter' && !e.isComposing) {
-        if (!txt.trim() || b.h) {
-          // An empty fragment, or a heading: Return finishes.
+        if (b.h) {
+          // A heading: Return finishes.
           e.preventDefault()
           el.blur()
+          return
+        }
+        if (!txt.trim()) {
+          // An empty fragment: every Return is a second of pause.
+          e.preventDefault()
+          document.execCommand('insertText', false, '\n')
+          this.markPause(el, pauseOf(plain(el)))
+          buzz(4)
           return
         }
         if (txt[off - 1] !== '\n' || sel) {
@@ -384,7 +412,7 @@ export class Editor {
         buzz(5)
         return
       }
-      if (e.key === 'Backspace' && off === 0 && !sel && i > 0) {
+      if (e.key === 'Backspace' && off === 0 && !sel && i > 0 && !(txt && !txt.trim())) {
         // Backspace at the very start joins the bubble to the one above.
         const prev = bl[i - 1]
         if (prev.h && txt) return
@@ -610,6 +638,7 @@ export class Editor {
     let liveT = 0
     on('input', (e) => {
       if (this.E && e.target === this.E.el) {
+        if (!store.blk(this.E.id)?.h) this.markPause(this.E.el, pauseOf(plain(this.E.el)))
         clearTimeout(liveT)
         liveT = window.setTimeout(() => {
           if (!this.E) return
@@ -859,7 +888,7 @@ export class Editor {
       if (!P || !P.drag) return
       const sr = this.scroller.getBoundingClientRect()
       const top = sr.top + 96
-      const bot = (visualViewport ? visualViewport.height : innerHeight) - this.ui.bottomInset() - 28
+      const bot = innerHeight - this.ui.bottomInset() - 28
       let v = 0
       if (P.cy < top) v = -Math.min(16, (top - P.cy) / 3)
       else if (P.cy > bot) v = Math.min(16, (P.cy - bot) / 3)

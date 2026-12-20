@@ -1914,3 +1914,46 @@ html.splashing .intro * {
     opacity: 1;
   }
 }
+
+/* A pause: an empty fragment with a line break for each second. It reads as a breath, not
+   as words: a dashed pill with its length. While it is written it grows a line per second. */
+li.pause .b {
+  min-width: 112px;
+  background-color: transparent;
+  background-image: none;
+  border-color: color-mix(in srgb, var(--mute) 55%, transparent);
+  color: var(--mute);
+  box-shadow: none;
+  text-align: center;
+}
+li.pause .b::before {
+  content: attr(data-pause);
+  display: block;
+  font: 600 14px/1.35 var(--font-round);
+  letter-spacing: 0.01em;
+}
+li.pause:not(.editing) .txt {
+  display: none;
+}
+li.pause.editing .txt {
+  display: block;
+  min-height: 1lh;
+}
+li.pause.p .b::after {
+  display: block;
+}
+.read-pause {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: calc(8px + min(var(--s), 10) * 6px) 0 calc(16px + min(var(--s), 10) * 6px);
+  font: 600 13px var(--font-round);
+  color: var(--mute);
+}
+.read-pause::before,
+.read-pause::after {
+  content: '';
+  flex: 1;
+  border-top: 1.5px dashed currentColor;
+  opacity: 0.45;
+}

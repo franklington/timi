@@ -2,7 +2,7 @@
 // Nothing is sent anywhere; the speech never leaves the device.
 import { de, t } from './i18n'
 
-import type { Doc } from './store'
+import { pauseLabel, pauseOf, type Doc } from './store'
 
 const CRC = (() => {
   const t = new Uint32Array(256)
@@ -74,7 +74,7 @@ export function docx(d: Doc) {
   const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
   let body = para(d.title || t('Untitled', 'Ohne Titel'), 'Title')
-  d.blocks.filter((b) => !b.p).forEach((b) => (body += para(b.text, b.h ? 'Heading1' : '')))
+  d.blocks.filter((b) => !b.p).forEach((b) => (body += pauseOf(b.text) ? para(`[${pauseLabel(pauseOf(b.text))}]`) : para(b.text, b.h ? 'Heading1' : '')))
   const parked = d.blocks.filter((b) => b.p)
   if (parked.length) {
     body += para(t('Parked ideas', 'Geparkte Ideen'), 'Heading1')
@@ -115,7 +115,7 @@ export function docx(d: Doc) {
 export const asText = (d: Doc) =>
   d.blocks
     .filter((b) => !b.p)
-    .map((b) => (b.h ? `## ${b.text}` : b.text))
+    .map((b) => (b.h ? `## ${b.text}` : pauseOf(b.text) ? `[${pauseLabel(pauseOf(b.text))}]` : b.text))
     .join('\n\n')
 
 /** Hand a file to the person: the share sheet on phones (to Files, Mail, Word), a download elsewhere. */

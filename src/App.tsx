@@ -27,7 +27,7 @@ import { createConfirm, createDialogController, GlassDialog, GlassDialogClose, G
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 
 import { Editor } from './editor'
-import { store, splitSentences, words, dur, spoken, type Block, type Doc } from './store'
+import { store, splitSentences, words, dur, spoken, pauseOf, pauseLabel, type Block, type Doc } from './store'
 import { versions } from './versions'
 import { marks, related, search, terms, type Hit } from './search'
 import { asText, docx, fileName, saveFile } from './docx'
@@ -272,6 +272,7 @@ const GESTURES: [string, string][] = de
   ? [
       ['Tippen', 'Das Fragment direkt bearbeiten.'],
       ['Return', 'Eine neue Zeile. Zweimal Return teilt das Fragment dort.'],
+      ['Pause', 'In einem leeren Fragment ist jedes Return eine Sekunde Pause.'],
       ['Löschtaste', 'Ganz am Anfang: mit dem Fragment darüber verbinden.'],
       ['Halten', 'Halten und loslassen: darüber erscheinen Aktionen.'],
       ['Halten und ziehen', 'Verschieben. Die anderen machen Platz.'],
@@ -284,6 +285,7 @@ const GESTURES: [string, string][] = de
   : [
       ['Tap', 'Edit the fragment where it is.'],
       ['Return', 'A new line. Return twice splits the fragment there.'],
+      ['Pause', 'In an empty fragment, each Return is a second of pause.'],
       ['Backspace', 'At the very start: join it to the one above.'],
       ['Hold', 'Hold, then let go: its actions appear above it.'],
       ['Hold and drag', 'Move it. The others make room.'],
@@ -397,6 +399,7 @@ function ActionBar({ id, rect, editor }: { id: string; rect: DOMRect; editor: Ed
 function ReadView({ onClose }: { onClose: () => void }) {
   const d = store.doc()
   const w = d.blocks.filter(spoken).reduce((a, b) => a + words(b.text), 0)
+  const pause = d.blocks.filter(spoken).reduce((a, b) => a + pauseOf(b.text), 0)
   const [ms, setMs] = useState(0)
   const [run, setRun] = useState(false)
   useEffect(() => {
@@ -434,7 +437,7 @@ function ReadView({ onClose }: { onClose: () => void }) {
       <article className="mx-auto max-w-[680px] px-6 pb-[calc(140px+env(safe-area-inset-bottom))]">
         <h1 className="m-0 font-round text-[34px] leading-[1.1] font-extrabold tracking-tight">{d.title || UNTITLED}</h1>
         <p className="mt-2 mb-8 text-[15px] text-[var(--mute)]">
-          {t(`${w} words · aim for about ${dur(w)}`, `${w} Wörter · etwa ${dur(w)}`)}
+          {t(`${w} words · aim for about ${dur(w, pause)}`, `${w} Wörter · etwa ${dur(w, pause)}`)}
         </p>
         {!shown.length && <p className="text-[var(--mute)]">{t('Nothing here yet.', 'Noch nichts da.')}</p>}
         {shown.map((b) =>
@@ -442,6 +445,10 @@ function ReadView({ onClose }: { onClose: () => void }) {
             <h2 key={b.id} className="mt-9 mb-2 font-round text-[15px] font-extrabold text-[#1a6cff]">
               {b.text}
             </h2>
+          ) : pauseOf(b.text) ? (
+            <p key={b.id} className="read-pause" style={{ '--s': pauseOf(b.text) } as React.CSSProperties}>
+              <span>{pauseLabel(pauseOf(b.text))}</span>
+            </p>
           ) : (
             <p key={b.id} lang={guessLang(b.text)} className="mt-0 mb-4 text-[20px] leading-[1.6] whitespace-pre-wrap hyphens-auto">
               {b.text}
@@ -454,7 +461,7 @@ function ReadView({ onClose }: { onClose: () => void }) {
           <span className="font-round text-[26px] font-extrabold tabular-nums" aria-live="off">
             {Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}
           </span>
-          <span className="text-[13px] text-[var(--mute)]">{t('of', 'von')} ≈{dur(w)}</span>
+          <span className="text-[13px] text-[var(--mute)]">{t('of', 'von')} ≈{dur(w, pause)}</span>
           <button type="button" className="pill blue" onClick={() => setRun((r) => !r)}>
             <HugeiconsIcon icon={run ? PauseIcon : PlayIcon} />
             {run ? t('Pause', 'Pause') : ms ? t('Resume', 'Weiter') : t('Rehearse', 'Üben')}
@@ -805,7 +812,7 @@ function invite() {
 function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
   const ref = useRef<HTMLLIElement>(null)
   const st = store.stats(d)
-  const first = d.blocks.find((b) => !b.h && !b.p) ?? d.blocks[0]
+  const first = d.blocks.find((b) => !b.h && !b.p && b.text.trim()) ?? d.blocks[0]
   const g = useRef<{ x: number; y: number; dx: number; on: boolean; id: number } | null>(null)
   const set = (dx: number, anim = false) => {
     const el = ref.current!.firstElementChild as HTMLElement
@@ -1167,7 +1174,9 @@ export default function App() {
   }, [editor, view])
 
   const send = () => {
-    const t = slash.literal(msg.trim())
+    // Only line breaks, no words: a pause of a second per break.
+    const pause = heading ? 0 : pauseOf(msg)
+    const t = pause ? '\n'.repeat(pause) : slash.literal(msg.trim())
     if (!t || !editor) return
     if (editor.E) editor.endEdit()
     store.snap()
@@ -1225,7 +1234,7 @@ export default function App() {
             }
           }}
         />
-        <button type="button" className="cbtn send" aria-label={t('Send', 'Senden')} disabled={!msg.trim() || slash.picking} onPointerDown={(e) => e.preventDefault()} onClick={send}>
+        <button type="button" className="cbtn send" aria-label={t('Send', 'Senden')} disabled={(!msg.trim() && !pauseOf(msg)) || slash.picking} onPointerDown={(e) => e.preventDefault()} onClick={send}>
           <HugeiconsIcon icon={ArrowUp02Icon} />
         </button>
       </footer>
