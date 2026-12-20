@@ -1,7 +1,8 @@
 name = "timi-sync"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
-workers_dev = true
+workers_dev = false
+routes = [{ pattern = "timi-sync.zawodsky.cc", custom_domain = true }]
 
 [[durable_objects.bindings]]
 name = "BOX"

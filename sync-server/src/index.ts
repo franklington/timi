@@ -25,7 +25,7 @@ interface Env {
 const MAX_BOX = 1_500_000
 const MAX_HANDOFF = 4096
 const HANDOFF_LIFE = 10 * 60e3
-const ALLOWED = ['https://franklington.github.io', 'http://localhost:4173', 'http://localhost:5173', 'http://127.0.0.1:4173']
+const ALLOWED = ['https://franklington.github.io', 'https://timi.zawodsky.cc', 'http://localhost:4173', 'http://localhost:5173', 'http://127.0.0.1:4173']
 
 const cors = (origin: string | null, env: Env) => {
   const ok = origin && (ALLOWED.includes(origin) || (env.ORIGINS || '').split(',').includes(origin))
