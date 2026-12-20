@@ -135,6 +135,31 @@ textarea {
     transform: translate3d(-2%, 3%, 0);
   }
 }
+/* The status bar is painted in the page's plain colour (theme-color). The colour fields fade
+   into that same colour at the top, so bar and page meet without a line. */
+.seam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(var(--st) + 120px);
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(var(--bg) calc(var(--st) + 8px), transparent);
+  /* Plain colours only: the glass kit's snapshot of the page reads them too. */
+}
+/* The welcome, too, starts from the bar's colour. */
+.intro::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--st) + 120px);
+  background: linear-gradient(var(--bg), transparent);
+  pointer-events: none;
+}
+.intro > * {
+  position: relative;
+}
 /* Weather you can barely see: fine rain, or a few flakes, falling slowly. */
 .weather {
   position: absolute;

@@ -650,6 +650,7 @@ const SkyLayers = () => (
   <>
     <div className="backdrop" aria-hidden="true" />
     <div className="weather" aria-hidden="true" />
+    <div className="seam" aria-hidden="true" />
   </>
 )
 
