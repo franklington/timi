@@ -2014,3 +2014,17 @@ li.shaky .b {
   background-color: var(--red);
   transition: background-color 0.15s;
 }
+
+/* Asked before it goes: the fragment waits in red. */
+li.doomed .b {
+  background-color: var(--red);
+  border-color: transparent;
+  color: #fff;
+}
+.confirm-quote {
+  display: block;
+  margin-bottom: 6px;
+  font-style: italic;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}

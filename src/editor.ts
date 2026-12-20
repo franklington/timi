@@ -18,6 +18,8 @@ export type EditorUI = {
   /** The bubble that was held is let go of, or something else started. */
   release: () => void
   toast: (message: string, undoable?: boolean) => void
+  /** Asks before a fragment (or a heading, or a folded section) is deleted. */
+  confirmDelete: (id: string) => Promise<boolean>
   /** Swiped to the right: rewrite the fragment in the message field. */
   compose: (id: string) => void
   /** Height of whatever covers the bottom of the list (the composer, the keyboard). */
@@ -488,7 +490,7 @@ export class Editor {
     }
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault()
-      this.act('del', id)
+      void this.askDelete(id)
     }
   }
 
@@ -971,16 +973,30 @@ export class Editor {
     this.setMerge(null)
     this.P = null
     this.noClick = Date.now()
-    p.items.forEach((x) => x !== p.li && (x.style.transform = ''))
-    p.li.classList.remove('dragging', 'lifted')
-    p.li.style.transition = 'transform .3s cubic-bezier(.5,0,.8,.4), opacity .3s'
-    p.li.style.transform += ' scale(.15)'
-    p.li.style.opacity = '0'
     buzz([10, 30, 10, 30, 24])
-    setTimeout(() => {
-      this.list.classList.remove('sorting')
-      this.act('del', p.id)
-    }, 300)
+    // Back to its place, nothing reordered, still red: then the question.
+    this.list.classList.remove('sorting')
+    this.render()
+    void this.askDelete(p.id)
+  }
+  /** Delete after a yes. The fragment stays red while asked; it goes with a small poof. */
+  async askDelete(id: string) {
+    if (this.E) this.endEdit()
+    this.release()
+    this.liOf(id)?.classList.add('doomed')
+    const yes = await this.ui.confirmDelete(id)
+    const li = this.liOf(id)
+    if (!yes) {
+      li?.classList.remove('doomed')
+      return
+    }
+    if (li && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      li.style.transition = 'transform .26s cubic-bezier(.5,0,.8,.4), opacity .26s'
+      li.style.transform = 'scale(.2)'
+      li.style.opacity = '0'
+      await new Promise((r) => setTimeout(r, 260))
+    }
+    this.act('del', id)
   }
   private setMerge(i: number | null) {
     const p = this.P!

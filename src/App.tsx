@@ -47,6 +47,53 @@ const useStore = () => useSyncExternalStore(store.subscribe, store.version)
 
 /* ---------- menus, backup and help ---------- */
 const confirmDelete = createConfirm()
+const confirmFragment = createConfirm()
+/** What the fragment question is about: set just before it is asked. */
+let setAsking: (b: Block | null) => void = () => {}
+async function confirmFragmentDelete(id: string) {
+  const b = store.blk(id)
+  if (!b) return false
+  setAsking(structuredClone(b))
+  return !!(await confirmFragment())
+}
+
+/** Asks before a fragment goes, and shows which one. */
+function FragmentConfirm() {
+  const [b, setB] = useState<Block | null>(null)
+  setAsking = setB
+  const bl = store.doc().blocks
+  const i = b ? store.idx(b.id) : -1
+  let inside = 0
+  if (b?.h && b.c) for (let j = i + 1; j < bl.length && !bl[j].h; j++) inside++
+  const pause = b ? pauseOf(b.text) : 0
+  const title = !b
+    ? ''
+    : inside
+      ? t(`Delete this section and its ${inside} fragments?`, `Diesen Abschnitt und seine ${inside} Fragmente löschen?`)
+      : b.h
+        ? t('Delete this heading?', 'Diese Überschrift löschen?')
+        : pause
+          ? t('Delete this pause?', 'Diese Pause löschen?')
+          : t('Delete this fragment?', 'Dieses Fragment löschen?')
+  const quote = b && !pause ? (b.text.length > 90 ? b.text.slice(0, 90).trimEnd() + '…' : b.text) : ''
+  return (
+    <GlassDialog alert controller={confirmFragment.controller}>
+      <GlassDialogContent>
+        <GlassDialogTitle>{title}</GlassDialogTitle>
+        <GlassDialogDescription>
+          {quote && <span className="confirm-quote">{qt(quote)}</span>}
+          {t('You can undo it right after.', 'Du kannst es gleich danach widerrufen.')}
+        </GlassDialogDescription>
+        <GlassDialogFooter>
+          <GlassDialogClose>{t('Cancel', 'Abbrechen')}</GlassDialogClose>
+          <GlassDialogClose variant="solid" value="confirm">
+            {t('Delete', 'Löschen')}
+          </GlassDialogClose>
+        </GlassDialogFooter>
+      </GlassDialogContent>
+    </GlassDialog>
+  )
+}
 const backupDialog = createDialogController()
 const helpDialog = createDialogController()
 
@@ -208,6 +255,7 @@ function Dialogs() {
   }
   return (
     <>
+      <FragmentConfirm />
       <GlassDialog alert controller={confirmDelete.controller}>
         <GlassDialogContent>
           <GlassDialogTitle>{t(`Delete ${qt(cur.title || UNTITLED)}?`, `${qt(cur.title || UNTITLED)} löschen?`)}</GlassDialogTitle>
@@ -279,7 +327,7 @@ const GESTURES: [string, string][] = de
       ['Ablegen auf', 'Über der Mitte eines anderen Fragments warten, bis es blau umrandet ist, dann loslassen: die beiden verbinden sich.'],
       ['Nach links wischen', 'Eine Idee parken: Sie bleibt, zählt aber nicht zum Text und seiner Dauer.'],
       ['Nach rechts wischen', 'Im Eingabefeld umschreiben, der Cursor steht am Ende. Senden sichert es an seinem Platz.'],
-      ['Beim Ziehen schütteln', 'Löschen. Nach zwei Schwüngen wird es rot, nach vier ist es weg.'],
+      ['Beim Ziehen schütteln', 'Löschen. Nach zwei Schwüngen wird es rot, nach vier fragt Timi nach.'],
       ['Pfeil am Abschnitt', 'Einen Abschnitt einklappen und ihn dann als Ganzes ziehen.'],
       ['Computer', 'Klicken zum Bearbeiten, mit der Maus ziehen, Rechtsklick für Aktionen, ↑ ↓ am Rand eines Fragments springt zum nächsten, Strg+Z widerruft.'],
     ]
@@ -293,7 +341,7 @@ const GESTURES: [string, string][] = de
       ['Drop onto', 'Pause over the middle of another fragment until it rings blue, then let go: they join.'],
       ['Swipe left', 'Park an idea: kept, but left out of the piece and its time.'],
       ['Swipe right', 'Rewrite it in the message field, cursor at the end. Send saves it in its place.'],
-      ['Shake while dragging', 'Delete. It turns red after two shakes and goes after four.'],
+      ['Shake while dragging', 'Delete. It turns red after two shakes; after four, Timi asks.'],
       ['Heading arrow', 'Fold a section, then drag it as one piece.'],
       ['Computer', 'Click to edit, drag with the mouse, right-click for actions, ↑ ↓ at a fragment’s edge to move between fragments, Ctrl+Z to undo.'],
     ]
@@ -363,7 +411,7 @@ function ActionBar({ id, rect, editor }: { id: string; rect: DOMRect; editor: Ed
             </>
           )}
           <GlassButtonGroupSeparator />
-          <GlassButtonGroupItem aria-label={b.h && b.c ? t('Delete section', 'Abschnitt löschen') : t('Delete', 'Löschen')} className="text-red-600 dark:text-red-400" onClick={() => act('del')}>
+          <GlassButtonGroupItem aria-label={b.h && b.c ? t('Delete section', 'Abschnitt löschen') : t('Delete', 'Löschen')} className="text-red-600 dark:text-red-400" onClick={() => void editor.askDelete(id)}>
             <HugeiconsIcon icon={Delete02Icon} />
           </GlassButtonGroupItem>
           <GlassDropdownMenuTrigger asChild>
@@ -1103,6 +1151,7 @@ export default function App() {
       hold: (id, el) => setHeld({ id, rect: el.getBoundingClientRect() }),
       release: () => setHeld(null),
       toast: (m, u) => (u ? toast(m, { action: { label: t('Undo', 'Widerrufen'), onAction: undo } }) : toast(m)),
+      confirmDelete: confirmFragmentDelete,
       compose: (id) => {
         const b = store.blk(id)
         const ta = msgRef.current
