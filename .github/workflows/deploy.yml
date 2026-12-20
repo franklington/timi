@@ -41,8 +41,10 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           workingDirectory: sync-server
           wranglerVersion: '4.176.0'
+          command: deploy --config wrangler.toml
       - name: Deploy the site
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           wranglerVersion: '4.176.0'
+          command: deploy --config wrangler.jsonc
