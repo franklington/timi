@@ -18,7 +18,7 @@ import {
 } from '@hugeicons/core-free-icons'
 
 import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
-import { GlassMenu, GlassMenuContent, GlassMenuGroup, GlassMenuItem, GlassMenuLabel, GlassMenuRadioGroup, GlassMenuRadioItem, GlassMenuSeparator, GlassMenuTrigger } from '@/components/liquid-glass/glass-menu'
+import { GlassMenu, GlassMenuContent, GlassMenuGroup, GlassMenuCheckboxItem, GlassMenuItem, GlassMenuLabel, GlassMenuRadioGroup, GlassMenuRadioItem, GlassMenuSeparator, GlassMenuTrigger } from '@/components/liquid-glass/glass-menu'
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger } from '@/components/liquid-glass/glass-dropdown-menu'
 import { createConfirm, createDialogController, GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogFooter, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog'
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
@@ -26,6 +26,7 @@ import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 import { Editor } from './editor'
 import { store, splitSentences, words, dur, spoken } from './store'
 import { asText, docx, fileName, saveFile } from './docx'
+import { sky } from './sky'
 
 const useStore = () => useSyncExternalStore(store.subscribe, store.version)
 
@@ -55,13 +56,18 @@ function undo() {
 
 function SpeechMenu() {
   useStore()
+  useSyncExternalStore(sky.subscribe, () => `${sky.weatherOn()}${sky.label}`)
   const docs = [...store.state.docs].sort((a, b) => b.updated - a.updated)
   const cur = store.doc()
   return (
     <GlassMenu>
-      <GlassMenuTrigger aria-label="Speeches" className="w-12 px-0">
-        <HugeiconsIcon icon={Menu01Icon} />
-      </GlassMenuTrigger>
+      <GlassButtonGroup size="lg" aria-label="Speeches menu">
+        <GlassMenuTrigger asChild>
+          <GlassButtonGroupItem aria-label="Speeches">
+            <HugeiconsIcon icon={Menu01Icon} />
+          </GlassButtonGroupItem>
+        </GlassMenuTrigger>
+      </GlassButtonGroup>
       <GlassMenuContent className="max-h-[70dvh] w-72 overflow-y-auto">
         <GlassMenuGroup>
           <GlassMenuLabel>Speeches</GlassMenuLabel>
@@ -86,6 +92,12 @@ function SpeechMenu() {
         <GlassMenuItem onSelect={() => void exportWord()}>Save as Word</GlassMenuItem>
         <GlassMenuItem onSelect={() => void backupDialog.open()}>Backup and restore</GlassMenuItem>
         <GlassMenuItem onSelect={() => void helpDialog.open()}>Gestures</GlassMenuItem>
+        <GlassMenuCheckboxItem value="weather" checked={sky.weatherOn()} onCheckedChange={(on) => sky.setWeather(Boolean(on))}>
+          <span className="flex flex-col leading-tight">
+            Sky follows the weather
+            <span className="text-[12px] font-normal opacity-60">{sky.weatherOn() ? sky.label || 'Looking outside…' : 'Uses your rough location'}</span>
+          </span>
+        </GlassMenuCheckboxItem>
         <GlassMenuSeparator />
         <GlassMenuItem
           destructive
@@ -352,6 +364,58 @@ function ReadView({ onClose }: { onClose: () => void }) {
   )
 }
 
+/* The speech's title: an editable heading, not a form field, so iOS offers no contact
+   autofill and no field-to-field bar. Plain text only; Return finishes. */
+function TitleField({ editor }: { editor: Editor | null }) {
+  const ref = useRef<HTMLHeadingElement>(null)
+  const d = store.doc()
+  useLayoutEffect(() => {
+    const el = ref.current!
+    if (document.activeElement !== el && el.textContent !== d.title) el.textContent = d.title
+  })
+  return (
+    <h1
+      id="title"
+      ref={ref}
+      role="textbox"
+      aria-label="Speech title"
+      aria-placeholder="Untitled speech"
+      data-empty={d.title ? undefined : ''}
+      contentEditable="plaintext-only"
+      suppressContentEditableWarning
+      spellCheck={false}
+      enterKeyHint="done"
+      tabIndex={0}
+      onFocus={() => {
+        editor?.endEdit()
+        store.snap()
+      }}
+      onInput={(e) => {
+        const t = (e.currentTarget.textContent ?? '').replace(/\s*\n\s*/g, ' ')
+        const doc = store.doc()
+        doc.title = t
+        store.save()
+      }}
+      onBlur={(e) => {
+        const doc = store.doc()
+        doc.title = doc.title.trim()
+        e.currentTarget.textContent = doc.title
+        store.save()
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === 'Escape') {
+          e.preventDefault()
+          e.currentTarget.blur()
+        }
+      }}
+      onPaste={(e) => {
+        e.preventDefault()
+        document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\s+/g, ' '))
+      }}
+    />
+  )
+}
+
 /* ---------- the app ---------- */
 export default function App() {
   useStore()
@@ -379,6 +443,8 @@ export default function App() {
     setEditor(e)
     return () => e.destroy()
   }, [])
+
+  useEffect(() => sky.subscribe(() => sky.message && toast(sky.message)), [])
 
   // Keep the composer above the on-screen keyboard.
   useEffect(() => {
@@ -433,26 +499,11 @@ export default function App() {
   return (
     <>
       <div className="backdrop" aria-hidden="true" />
+      <div className="weather" aria-hidden="true" />
       <main id="scroller" ref={scrollerRef} onScroll={(e) => setScrolled((e.currentTarget as HTMLElement).scrollTop > 70)}>
         <div className="wrap">
           <section className="hero">
-            <input
-              id="title"
-              aria-label="Speech title"
-              autoComplete="off"
-              enterKeyHint="done"
-              placeholder="Name your speech"
-              value={d.title}
-              onFocus={() => {
-                editor?.endEdit()
-                store.snap()
-              }}
-              onChange={(e) => {
-                d.title = e.target.value
-                store.save()
-              }}
-              onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-            />
+            <TitleField editor={editor} />
             <p className="stats">
               {stats.blocks} block{stats.blocks === 1 ? '' : 's'} · {stats.words} words · about {stats.time}
               {stats.parked ? ` · ${stats.parked} parked` : ''}
@@ -495,6 +546,7 @@ export default function App() {
           rows={1}
           value={msg}
           aria-label="New block"
+          autoComplete="off"
           placeholder={heading ? 'Section heading' : 'Message to yourself'}
           onChange={(e) => setMsg(e.target.value)}
           onFocus={() => editor?.endEdit()}

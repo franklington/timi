@@ -10,12 +10,8 @@
 
 :root {
   color-scheme: light;
-  --bg: #eef2f9;
   --ink: #0d1220;
   --mute: #566078;
-  --o1: #86c8ff;
-  --o2: #ffc29e;
-  --o3: #9ef2dc;
   --panel: rgba(255, 255, 255, 0.62);
   --panel2: rgba(255, 255, 255, 0.82);
   --rim: rgba(255, 255, 255, 0.95);
@@ -35,12 +31,8 @@
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #05070c;
   --ink: #f3f5fb;
   --mute: #9aa3b8;
-  --o1: #1b4fb8;
-  --o2: #8f3a22;
-  --o3: #0f6656;
   --panel: rgba(30, 34, 48, 0.6);
   --panel2: rgba(38, 43, 60, 0.84);
   --rim: rgba(255, 255, 255, 0.13);
@@ -89,17 +81,112 @@ textarea {
 }
 
 /* The page behind everything: soft colour fields painted with radial gradients, which the
-   glass can picture (it cannot see CSS filters). */
+   glass can picture (it cannot see CSS filters). Their colours come from the time of day and,
+   if switched on, the weather (src/sky.ts); they drift very slowly. */
+@property --dx {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+@property --dy {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+:root {
+  --s1: #86c8ff;
+  --s2: #ffc29e;
+  --s3: #9ef2dc;
+  --sbg: #eef2f9;
+  --x1: 8%;
+  --y1: 4%;
+  --x2: 104%;
+  --y2: 56%;
+  --x3: 30%;
+  --y3: 112%;
+  --o1: var(--s1);
+  --o2: var(--s2);
+  --o3: var(--s3);
+  --bg: var(--sbg);
+}
+:root[data-theme='dark'] {
+  --o1: color-mix(in oklab, var(--s1) 34%, #05070c);
+  --o2: color-mix(in oklab, var(--s2) 30%, #05070c);
+  --o3: color-mix(in oklab, var(--s3) 30%, #05070c);
+  --bg: color-mix(in oklab, var(--sbg) 4%, #05070c);
+}
 .backdrop {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(60vmax 60vmax at 8% 4%, color-mix(in srgb, var(--o1) 90%, transparent), transparent 70%),
-    radial-gradient(46vmax 46vmax at 104% 56%, color-mix(in srgb, var(--o2) 80%, transparent), transparent 70%),
-    radial-gradient(52vmax 52vmax at 30% 112%, color-mix(in srgb, var(--o3) 85%, transparent), transparent 70%),
+    radial-gradient(60vmax 60vmax at calc(var(--x1) + var(--dx)) calc(var(--y1) + var(--dy)), color-mix(in srgb, var(--o1) 90%, transparent), transparent 70%),
+    radial-gradient(46vmax 46vmax at calc(var(--x2) - var(--dx)) calc(var(--y2) + var(--dy)), color-mix(in srgb, var(--o2) 80%, transparent), transparent 70%),
+    radial-gradient(52vmax 52vmax at calc(var(--x3) + var(--dy)) calc(var(--y3) - var(--dx)), color-mix(in srgb, var(--o3) 85%, transparent), transparent 70%),
     var(--bg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .backdrop {
+    animation: drift 70s ease-in-out infinite alternate;
+  }
+}
+@keyframes drift {
+  50% {
+    --dx: 5%;
+    --dy: -3%;
+  }
+  to {
+    --dx: -3%;
+    --dy: 4%;
+  }
+}
+/* Weather you can barely see: fine rain, or a few flakes, falling slowly. */
+.weather {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 3s;
+}
+[data-weather='rain'] .weather,
+[data-weather='storm'] .weather {
+  opacity: 1;
+  background-image: repeating-linear-gradient(104deg, transparent 0 22px, rgba(90, 110, 150, 0.07) 22px 23px, transparent 23px 61px);
+  background-size: 200px 200px;
+  animation: fall 2.4s linear infinite;
+}
+[data-weather='snow'] .weather {
+  opacity: 1;
+  background-image:
+    radial-gradient(2px 2px at 20% 30%, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(2.5px 2.5px at 70% 60%, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1.5px 1.5px at 45% 85%, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(2px 2px at 85% 15%, rgba(255, 255, 255, 0.7), transparent);
+  background-size: 240px 240px;
+  animation: fall 14s linear infinite;
+}
+[data-theme='dark'] .weather {
+  filter: invert(0.2);
+}
+@keyframes fall {
+  to {
+    background-position: -40px 200px;
+  }
+}
+@keyframes fall-snow {
+  to {
+    background-position: 20px 240px;
+  }
+}
+[data-weather='snow'] .weather {
+  animation-name: fall-snow;
+}
+@media (prefers-reduced-motion: reduce) {
+  .weather {
+    animation: none !important;
+  }
 }
 
 /* A plain frosted surface: the composer, the mini title, the timer. Glass is kept for controls. */
@@ -140,27 +227,30 @@ textarea {
   padding: 0 14px;
 }
 .hero {
-  padding: 10px 6px 18px;
+  padding: 4px 6px 14px;
 }
 #title {
-  display: block;
-  width: 100%;
-  font: 800 34px/1.1 var(--font-round);
+  margin: 0;
+  font: 800 clamp(24px, 6.4vw, 32px) / 1.15 var(--font-round);
   letter-spacing: -0.01em;
   color: inherit;
-  background: none;
-  border: 0;
-  padding: 4px 0;
-  border-radius: 10px;
+  padding: 2px 0;
+  border-radius: 8px;
   outline: none;
+  cursor: text;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
 }
-#title::placeholder {
+#title[data-empty]:not(:focus)::before,
+#title:empty::before {
+  content: attr(aria-placeholder);
   color: var(--mute);
-  opacity: 0.7;
+  opacity: 0.55;
 }
 .stats {
-  margin: 4px 0 0;
-  font-size: 15px;
+  margin: 2px 0 0;
+  font-size: 14px;
   color: var(--mute);
 }
 
@@ -455,15 +545,19 @@ li.compact .b {
   padding: 8px 16px;
   max-width: 46ch;
 }
+#list > li.empty,
+#list > li.hint {
+  display: block;
+}
 #list .empty {
-  margin: 12vh auto 0;
+  margin: 10vh auto 0;
   text-align: center;
   max-width: 32ch;
   padding: 24px;
 }
 #list .empty b {
   display: block;
-  font: 800 24px/1.15 var(--font-round);
+  font: 800 22px/1.2 var(--font-round);
   margin-bottom: 8px;
 }
 #list .empty span {
@@ -552,9 +646,6 @@ li.compact .b {
 @media (max-width: 480px) {
   .b {
     max-width: 86%;
-  }
-  #title {
-    font-size: 30px;
   }
 }
 
