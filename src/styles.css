@@ -659,20 +659,22 @@ li.compact .b {
 }
 
 /* ---------- two screens: all pieces, and one piece ---------- */
+/* iOS's own push: quick to start, gentle to land. */
 .screen {
+  --push: 0.42s cubic-bezier(0.32, 0.72, 0, 1);
   position: fixed;
   inset: 0;
   overflow: hidden;
   background: var(--bg);
   transition:
-    transform 0.55s var(--spring),
+    transform var(--push),
     visibility 0s;
 }
 .screen.away {
   visibility: hidden;
   transition:
-    transform 0.55s var(--spring),
-    visibility 0s 0.55s;
+    transform var(--push),
+    visibility 0s 0.42s;
 }
 .screen.piece {
   z-index: 2;
@@ -695,7 +697,7 @@ li.compact .b {
   pointer-events: none;
   background: rgba(10, 15, 30, 0.12);
   opacity: 0;
-  transition: opacity 0.55s;
+  transition: opacity 0.42s;
 }
 .screen.home.away::after {
   opacity: 1;
@@ -721,6 +723,8 @@ li.compact .b {
   padding: 0;
   border-radius: 24px;
   overflow: hidden;
+  border: 1px solid var(--rim);
+  box-shadow: var(--shadow);
 }
 .row {
   position: relative;
@@ -850,4 +854,78 @@ li.compact .b {
 }
 #list.sorting > li.h {
   margin: 10px 0 4px;
+}
+
+/* While the screens slide, blurs pause: a moving blur is the costliest thing a phone draws. */
+.moving .screen .panel,
+.moving .edge {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.moving .screen .panel {
+  background: var(--panel2);
+}
+
+/* The shared top bar: its buttons cross-fade between the list's and a piece's. */
+.topbar .slot {
+  transition: opacity 0.22s ease;
+}
+.topbar .right {
+  display: grid;
+  margin-left: auto;
+}
+.topbar .right > .slot {
+  grid-area: 1 / 1;
+  justify-self: end;
+}
+.topbar.home .for-piece,
+.topbar.home .left,
+.topbar.piece .for-home {
+  opacity: 0;
+  pointer-events: none;
+}
+.topbar .mini {
+  position: absolute;
+  left: 76px;
+  right: 76px;
+  top: 4px;
+}
+
+/* Composer buttons: plain, round, 40px. */
+.cbtn {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: inherit;
+  background: rgba(127, 127, 127, 0.14);
+  cursor: pointer;
+  transition:
+    transform 0.35s var(--bounce),
+    background 0.2s,
+    opacity 0.2s;
+}
+.cbtn svg {
+  width: 20px;
+  height: 20px;
+}
+.cbtn:active {
+  transform: scale(0.9);
+}
+.cbtn[aria-pressed='true'] {
+  background: var(--blue);
+  color: #fff;
+}
+.cbtn.send {
+  background: var(--blue);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 12px rgba(26, 108, 255, 0.35);
+}
+.cbtn.send:disabled {
+  opacity: 0.35;
+  cursor: default;
 }

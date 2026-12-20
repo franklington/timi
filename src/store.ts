@@ -113,6 +113,17 @@ export const store = {
     persist()
     store.emit()
   },
+  /** The sample piece, back again: to try the gestures on. Opens it if it is still there. */
+  addSample() {
+    const had = S.docs.find((d) => d.sample)
+    if (had) return had.id
+    const d = sample()
+    d.updated = Date.now()
+    S.docs.push(d)
+    persist()
+    store.emit()
+    return d.id
+  },
   /** Drop pieces that never got a title or a fragment, the way an empty note disappears. */
   prune() {
     const keep = S.docs.filter((d) => d.blocks.length || d.title.trim())

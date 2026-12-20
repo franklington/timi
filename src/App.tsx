@@ -19,7 +19,7 @@ import {
 } from '@hugeicons/core-free-icons'
 
 import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass'
-import { GlassMenu, GlassMenuContent, GlassMenuCheckboxItem, GlassMenuItem, GlassMenuSeparator, GlassMenuTrigger } from '@/components/liquid-glass/glass-menu'
+import { GlassMenu, GlassMenuContent, GlassMenuCheckboxItem, GlassMenuItem, GlassMenuRadioGroup, GlassMenuRadioItem, GlassMenuSeparator, GlassMenuSub, GlassMenuSubContent, GlassMenuSubTrigger, GlassMenuTrigger } from '@/components/liquid-glass/glass-menu'
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger } from '@/components/liquid-glass/glass-dropdown-menu'
 import { createConfirm, createDialogController, GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogFooter, GlassDialogTitle } from '@/components/liquid-glass/glass-dialog'
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
@@ -27,7 +27,7 @@ import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 import { Editor } from './editor'
 import { store, splitSentences, words, dur, spoken, type Doc } from './store'
 import { asText, docx, fileName, saveFile } from './docx'
-import { sky } from './sky'
+import { MOODS, sky, type MoodId } from './sky'
 
 const useStore = () => useSyncExternalStore(store.subscribe, store.version)
 
@@ -67,8 +67,20 @@ function WeatherItem() {
   )
 }
 
+function TiltItem() {
+  return (
+    <GlassMenuCheckboxItem value="tilt" checked={sky.tiltOn()} onCheckedChange={(on) => void sky.setTilt(Boolean(on))}>
+      <span className="flex flex-col leading-tight">
+        Tilt moves the sky
+        <span className="text-[12px] font-normal opacity-60">Uses the motion sensor</span>
+      </span>
+    </GlassMenuCheckboxItem>
+  )
+}
+
 /** The welcome screen's menu: things about Timi as a whole. */
-function HomeMenu({ onNew }: { onNew: () => void }) {
+function HomeMenu({ onNew, onSample }: { onNew: () => void; onSample: () => void }) {
+  useSyncExternalStore(sky.subscribe, () => `${sky.mood()}${sky.tiltOn()}`)
   return (
     <GlassMenu tempo="quick">
       <GlassButtonGroup size="lg" aria-label="Timi">
@@ -81,11 +93,26 @@ function HomeMenu({ onNew }: { onNew: () => void }) {
           <HugeiconsIcon icon={PencilEdit02Icon} />
         </GlassButtonGroupItem>
       </GlassButtonGroup>
-      <GlassMenuContent align="end" className="w-72">
-        <GlassMenuItem onSelect={() => void backupDialog.open()}>Backup and restore</GlassMenuItem>
+      <GlassMenuContent align="end" className="max-h-[80dvh] w-72 overflow-y-auto">
+        <GlassMenuItem onSelect={onSample}>Sample piece to try things on</GlassMenuItem>
         <GlassMenuItem onSelect={() => void helpDialog.open()}>Gestures</GlassMenuItem>
+        <GlassMenuItem onSelect={() => void backupDialog.open()}>Backup and restore</GlassMenuItem>
         <GlassMenuSeparator />
-        <WeatherItem />
+        <GlassMenuSub>
+          <GlassMenuSubTrigger>Background</GlassMenuSubTrigger>
+          <GlassMenuSubContent className="w-64">
+            <GlassMenuRadioGroup value={sky.mood()} onValueChange={(v) => sky.setMood(v as MoodId)}>
+              {MOODS.map((m) => (
+                <GlassMenuRadioItem key={m.id} value={m.id} closeOnSelect={false}>
+                  {m.name}
+                </GlassMenuRadioItem>
+              ))}
+            </GlassMenuRadioGroup>
+            <GlassMenuSeparator />
+            <WeatherItem />
+            {sky.tiltAvailable() && <TiltItem />}
+          </GlassMenuSubContent>
+        </GlassMenuSub>
       </GlassMenuContent>
     </GlassMenu>
   )
@@ -537,7 +564,7 @@ function Row({ d, onOpen }: { d: Doc; onOpen: (id: string) => void }) {
   )
 }
 
-function Home({ onOpen, onNew, active }: { onOpen: (id: string) => void; onNew: (text?: string) => void; active: boolean }) {
+function Home({ onOpen, onNew, active }: { onOpen: (id: string) => void; onNew: (text: string) => void; active: boolean }) {
   useStore()
   useSyncExternalStore(sky.subscribe, () => sky.label)
   const docs = store.state.docs.filter((d) => d.blocks.length || d.title.trim()).sort((a, b) => b.updated - a.updated)
@@ -568,7 +595,7 @@ function Home({ onOpen, onNew, active }: { onOpen: (id: string) => void; onNew: 
             <h1 className="home-title">Timi</h1>
           </header>
           {docs.length ? (
-            <ul className="rows panel">
+            <ul className="rows">
               {docs.map((d) => (
                 <Row key={d.id} d={d} onOpen={onOpen} />
               ))}
@@ -582,10 +609,6 @@ function Home({ onOpen, onNew, active }: { onOpen: (id: string) => void; onNew: 
           <p className="private">Everything stays on this device.</p>
         </div>
       </div>
-      <nav className="topbar">
-        <div className="flex-1" />
-        <HomeMenu onNew={() => onNew()} />
-      </nav>
       <footer className="composer panel">
         <textarea
           ref={ta}
@@ -603,16 +626,9 @@ function Home({ onOpen, onNew, active }: { onOpen: (id: string) => void; onNew: 
             }
           }}
         />
-        <GlassButton
-          size="md"
-          material="tinted"
-          className="w-10 !px-0 bg-[#1a6cff] text-white"
-          aria-label="Start"
-          disabled={!msg.trim()}
-          onPointerDown={(e) => e.preventDefault()}
-          onClick={start}
-          icon={<HugeiconsIcon icon={ArrowUp02Icon} />}
-        />
+        <button type="button" className="cbtn send" aria-label="Start" disabled={!msg.trim()} onPointerDown={(e) => e.preventDefault()} onClick={start}>
+          <HugeiconsIcon icon={ArrowUp02Icon} />
+        </button>
       </footer>
     </section>
   )
@@ -636,7 +652,15 @@ export default function App() {
   const [view, setView] = useState<'home' | 'piece'>('home')
   const coarse = matchMedia('(pointer:coarse)').matches
 
+  // While the screens slide, blurs pause: a moving blur is the costliest thing a phone can draw.
+  const slide = () => {
+    const r = document.documentElement
+    r.classList.add('moving')
+    clearTimeout((slide as unknown as { t?: number }).t)
+    ;(slide as unknown as { t?: number }).t = window.setTimeout(() => r.classList.remove('moving'), 460)
+  }
   const open = (id: string) => {
+    slide()
     store.setCurrent(id)
     scrollerRef.current!.scrollTop = 0
     setScrolled(false)
@@ -644,6 +668,7 @@ export default function App() {
     history.pushState({ timi: 'piece' }, '')
   }
   const goHome = () => {
+    slide()
     editor?.endEdit()
     editor?.release()
     setReading(false)
@@ -748,31 +773,12 @@ export default function App() {
           <ul id="list" ref={listRef} aria-label="Fragments" />
         </div>
       </main>
-      <div className="edge" aria-hidden="true" />
 
-      <nav className="topbar">
-        <GlassButtonGroup size="lg" aria-label="Back">
-          <GlassButtonGroupItem aria-label="All pieces" onClick={back}>
-            <HugeiconsIcon icon={ArrowLeft01Icon} />
-          </GlassButtonGroupItem>
-        </GlassButtonGroup>
-        <div className={`mini ${scrolled ? 'on' : ''}`} aria-hidden={!scrolled}>
-          <span className="panel">{d.title || 'Untitled'}</span>
-        </div>
-        <PieceBar onRead={() => (editor?.endEdit(), setReading(true))} onDeleted={back} />
-      </nav>
 
       <footer id="composer" ref={composerRef} className="composer panel">
-        <GlassButton
-          size="md"
-          material="tinted"
-          className={`w-10 !px-0 ${heading ? 'bg-[#1a6cff] text-white' : ''}`}
-          aria-label="Send as section heading"
-          aria-pressed={heading}
-          onPointerDown={(e) => e.preventDefault()}
-          onClick={() => setHeading((h) => !h)}
-          icon={<HugeiconsIcon icon={Heading01Icon} />}
-        />
+        <button type="button" className="cbtn" aria-label="Send as section heading" aria-pressed={heading} onPointerDown={(e) => e.preventDefault()} onClick={() => setHeading((h) => !h)}>
+          <HugeiconsIcon icon={Heading01Icon} />
+        </button>
         <textarea
           className="msg"
           ref={msgRef}
@@ -790,18 +796,35 @@ export default function App() {
             }
           }}
         />
-        <GlassButton
-          size="md"
-          material="tinted"
-          className="w-10 !px-0 bg-[#1a6cff] text-white"
-          aria-label="Send"
-          disabled={!msg.trim()}
-          onPointerDown={(e) => e.preventDefault()}
-          onClick={send}
-          icon={<HugeiconsIcon icon={ArrowUp02Icon} />}
-        />
+        <button type="button" className="cbtn send" aria-label="Send" disabled={!msg.trim()} onPointerDown={(e) => e.preventDefault()} onClick={send}>
+          <HugeiconsIcon icon={ArrowUp02Icon} />
+        </button>
       </footer>
       </section>
+
+      {/* One bar for both screens. It never moves: the screens slide underneath it, and its
+          buttons cross-fade, so the glass is not redrawn on every frame of the slide. */}
+      <div className="edge" aria-hidden="true" />
+      <nav className={`topbar ${view}`}>
+        <div className="slot left" inert={view !== 'piece'}>
+          <GlassButtonGroup size="lg" aria-label="Back">
+            <GlassButtonGroupItem aria-label="All pieces" onClick={back}>
+              <HugeiconsIcon icon={ArrowLeft01Icon} />
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
+        </div>
+        <div className={`mini ${scrolled && view === 'piece' ? 'on' : ''}`} aria-hidden={!scrolled || view !== 'piece'}>
+          <span className="panel">{d.title || 'Untitled'}</span>
+        </div>
+        <div className="right">
+          <div className="slot for-home" inert={view !== 'home'}>
+            <HomeMenu onNew={() => startNew()} onSample={() => open(store.addSample())} />
+          </div>
+          <div className="slot for-piece" inert={view !== 'piece'}>
+            <PieceBar onRead={() => (editor?.endEdit(), setReading(true))} onDeleted={back} />
+          </div>
+        </div>
+      </nav>
 
       {held && editor && <ActionBar key={held.id} id={held.id} rect={held.rect} editor={editor} />}
       {reading && <ReadView onClose={() => setReading(false)} />}

@@ -21,6 +21,20 @@ const DAY: Mood[] = [
   { at: 24, c: ['#8f9cf0', '#b7a4f5', '#7fcbe0'], bg: '#e8eaf5' },
 ]
 
+/** Fixed looks you can choose instead of following the day. `at` is the hour it borrows. */
+export const MOODS = [
+  { id: 'auto', name: 'Follows the day', at: -1 },
+  { id: 'dawn', name: 'Dawn', at: 7 },
+  { id: 'morning', name: 'Morning', at: 10 },
+  { id: 'midday', name: 'Midday', at: 13 },
+  { id: 'afternoon', name: 'Afternoon', at: 17 },
+  { id: 'dusk', name: 'Dusk', at: 19.5 },
+  { id: 'night', name: 'Night', at: 23 },
+  { id: 'plain', name: 'Plain', at: -2 },
+] as const
+export type MoodId = (typeof MOODS)[number]['id']
+const PLAIN: Mood = { at: 0, c: ['#dfe4ec', '#e9e5ee', '#e1e9e7'], bg: '#eef0f4' }
+
 export type Weather = 'clear' | 'clouds' | 'fog' | 'rain' | 'snow' | 'storm'
 // How each kind of weather tints the sky: towards a colour, by an amount.
 const TINT: Record<Weather, [string, number]> = {
@@ -61,27 +75,37 @@ function turn(c: RGB, deg: number): RGB {
   return [f(0) * 255, f(8) * 255, f(4) * 255]
 }
 
+const MKEY = 'timi.sky'
+const TKEY = 'timi.tilt'
 const WKEY = 'timi.weather'
 const WCACHE = 'timi.weather.last'
 
 export const sky = {
   weatherOn: () => localStorage.getItem(WKEY) === '1',
+  mood: () => (localStorage.getItem(MKEY) as MoodId | null) ?? 'auto',
+  setMood(id: MoodId) {
+    if (id === 'auto') localStorage.removeItem(MKEY)
+    else localStorage.setItem(MKEY, id)
+    this.update()
+  },
   weather: null as Weather | null,
   label: '',
   listeners: new Set<() => void>(),
 
   paint() {
     const now = new Date()
-    const h = now.getHours() + now.getMinutes() / 60
+    const mood = MOODS.find((m) => m.id === this.mood()) ?? MOODS[0]
+    const h = mood.at >= 0 ? mood.at : now.getHours() + now.getMinutes() / 60
     const i = DAY.findIndex((m) => m.at > h) - 1
-    const a = DAY[i]
-    const b = DAY[i + 1]
-    const t = (h - a.at) / (b.at - a.at)
+    const plain = mood.id === 'plain'
+    const a = plain ? PLAIN : DAY[i]
+    const b = plain ? PLAIN : DAY[i + 1]
+    const t = plain ? 0 : (h - a.at) / (b.at - a.at)
     const ease = t * t * (3 - 2 * t)
 
     const day = Math.floor((now.getTime() - now.getTimezoneOffset() * 6e4) / 864e5)
     const rnd = seeded(day * 7919)
-    const shift = (rnd() - 0.5) * 36 // the day's own small turn of hue, ±18°
+    const shift = plain ? 0 : (rnd() - 0.5) * 36 // the day's own small turn of hue, ±18°
 
     const [tc, ta] = TINT[this.weather ?? 'clear']
     const root = document.documentElement.style
@@ -175,7 +199,25 @@ export const sky = {
     }
   },
 
+  /* ---------- tilt: the sky shifts a little as you tilt the phone ---------- */
+  tiltOn: () => localStorage.getItem(TKEY) !== '0' && (localStorage.getItem(TKEY) === '1' || !tiltNeedsAsking()),
+  tiltAvailable: () => typeof DeviceOrientationEvent !== 'undefined' && matchMedia('(pointer: coarse)').matches,
+  async setTilt(on: boolean) {
+    if (on && tiltNeedsAsking()) {
+      // iPhone and iPad: a one-time Allow, which Safari only shows from a tap.
+      const r = await (DeviceOrientationEvent as unknown as { requestPermission: () => Promise<string> }).requestPermission().catch(() => 'denied')
+      if (r !== 'granted') {
+        this.emit('Motion wasn’t allowed. You can allow it later in Safari’s website settings.')
+        return
+      }
+    }
+    localStorage.setItem(TKEY, on ? '1' : '0')
+    tilt(on && this.tiltAvailable())
+    this.update()
+  },
+
   start() {
+    tilt(this.tiltOn() && this.tiltAvailable())
     this.paint()
     void this.fetchWeather(false)
     setInterval(() => {
@@ -195,4 +237,47 @@ function kind(code: number): [Weather, string] {
   if (code >= 95) return ['storm', 'Thunderstorm']
   if (code >= 51) return ['rain', code < 60 ? 'Drizzle' : 'Rain']
   return ['clear', '']
+}
+
+// iOS 13+ asks before a page may read motion; Android and others do not.
+function tiltNeedsAsking() {
+  return typeof DeviceOrientationEvent !== 'undefined' && typeof (DeviceOrientationEvent as unknown as { requestPermission?: unknown }).requestPermission === 'function'
+}
+
+/**
+ * Moves the sky layers a few pixels against the tilt, smoothed, on the GPU (the `translate`
+ * property, set only on the sky layers, so nothing else is restyled). Off with reduced motion.
+ */
+let tiltStop: (() => void) | null = null
+function tilt(on: boolean) {
+  tiltStop?.()
+  tiltStop = null
+  if (!on || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  let base: [number, number] | null = null
+  let want: [number, number] = [0, 0]
+  let now: [number, number] = [0, 0]
+  let raf = 0
+  const frame = () => {
+    raf = 0
+    now = [now[0] + (want[0] - now[0]) * 0.12, now[1] + (want[1] - now[1]) * 0.12]
+    document.querySelectorAll<HTMLElement>('.backdrop').forEach((el) => (el.style.translate = `${now[0].toFixed(1)}px ${now[1].toFixed(1)}px`))
+    document.querySelectorAll<HTMLElement>('.weather').forEach((el) => (el.style.translate = `${(now[0] * 1.8).toFixed(1)}px ${(now[1] * 1.8).toFixed(1)}px`))
+    if (Math.abs(want[0] - now[0]) + Math.abs(want[1] - now[1]) > 0.1) raf = requestAnimationFrame(frame)
+  }
+  const on_ = (e: DeviceOrientationEvent) => {
+    if (e.beta == null || e.gamma == null) return
+    // Relative to how the phone was held when the page opened, and drifting back to it slowly.
+    if (!base) base = [e.gamma, e.beta]
+    base = [base[0] + (e.gamma - base[0]) * 0.004, base[1] + (e.beta - base[1]) * 0.004]
+    const k = 0.9
+    const cap = 18
+    want = [Math.max(-cap, Math.min(cap, -(e.gamma - base[0]) * k)), Math.max(-cap, Math.min(cap, -(e.beta - base[1]) * k))]
+    if (!raf) raf = requestAnimationFrame(frame)
+  }
+  addEventListener('deviceorientation', on_)
+  tiltStop = () => {
+    removeEventListener('deviceorientation', on_)
+    cancelAnimationFrame(raf)
+    document.querySelectorAll<HTMLElement>('.backdrop, .weather').forEach((el) => (el.style.translate = ''))
+  }
 }
