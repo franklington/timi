@@ -581,7 +581,8 @@ li.compact .b {
   z-index: 20;
   left: 0;
   right: 0;
-  bottom: calc(10px + max(var(--sb), var(--kb)));
+  /* On the keyboard it sits close (6 px); without it, above the home indicator. */
+  bottom: max(calc(10px + var(--sb)), calc(6px + var(--kb)));
   max-width: 740px;
   margin: 0 auto;
   width: calc(100% - 20px);

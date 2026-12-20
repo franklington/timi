@@ -1082,11 +1082,17 @@ export default function App() {
     const vv = visualViewport
     if (!vv) return
     const root = document.documentElement
+    // Where the bottom edge that fixed things stand on really is: in Safari it isn't the window's
+    // height (that one reaches under its toolbar), so it is measured, not worked out.
+    const probe = document.createElement('div')
+    probe.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:0;pointer-events:none;visibility:hidden'
+    document.body.append(probe)
     let frame = 0
     const settle = () => {
       frame = 0
       if (scrollY || vv.offsetTop) scrollTo(0, 0)
-      root.style.setProperty('--kb', `${Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))}px`)
+      const edge = probe.getBoundingClientRect().top
+      root.style.setProperty('--kb', `${Math.max(0, Math.round(edge - vv.offsetTop - vv.height))}px`)
     }
     const kb = () => (frame ||= requestAnimationFrame(settle))
     // A focus can start the slide before the viewport says anything: check again as the keyboard comes up.
@@ -1101,6 +1107,7 @@ export default function App() {
       removeEventListener('scroll', kb)
       document.removeEventListener('focusin', focus)
       cancelAnimationFrame(frame)
+      probe.remove()
     }
   }, [])
 
