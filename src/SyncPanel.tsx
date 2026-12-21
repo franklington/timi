@@ -488,6 +488,11 @@ export function SyncDialog() {
             ? syncLine()
             : t('Keep your pieces on all your devices. They’re encrypted on this device before they leave it; the relay in between can’t read them. No account needed.', 'Hab deine Texte auf all deinen Geräten. Sie werden auf diesem Gerät verschlüsselt, bevor sie es verlassen; das Relay dazwischen kann sie nicht lesen. Ohne Konto.')}
         </GlassDialogDescription>
+        {!navigator.onLine && (
+          <p className="sync-note">
+            {t('You’re offline. Adding a device or restoring needs a connection; your pieces sync once you’re back.', 'Du bist offline. Geräte hinzufügen oder wiederherstellen braucht eine Verbindung; deine Texte werden abgeglichen, sobald du wieder online bist.')}
+          </p>
+        )}
         {s.on && !s.keySaved && (
           <button type="button" className="sync-choice main warn" onClick={() => setStep('key')}>
             <b>{t('Save your recovery key', 'Wiederherstellungsschlüssel speichern')}</b>

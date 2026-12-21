@@ -78,6 +78,7 @@ const EN: { title: string; sub: string; groups: Group[]; open: string; other: st
           ],
         ],
         ['Do I need an account?', ['No. No email, no password, nothing to sign up for.']],
+        ['Does Timi work offline?', ['Yes, fully. After your first visit, Timi, this page and everything in them work without a connection. What you write while offline syncs once you’re back.']],
       ],
     },
     {
@@ -166,6 +167,7 @@ const DE: typeof EN = {
           ],
         ],
         ['Brauche ich ein Konto?', ['Nein. Keine E-Mail, kein Passwort, keine Anmeldung.']],
+        ['Funktioniert Timi offline?', ['Ja, vollständig. Nach deinem ersten Besuch funktionieren Timi, diese Seite und alles darin ohne Verbindung. Was du offline schreibst, wird abgeglichen, sobald du wieder online bist.']],
       ],
     },
     {

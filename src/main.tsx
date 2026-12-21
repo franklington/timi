@@ -32,6 +32,11 @@ if (splash) {
 }
 
 // Offline and installable: only in the built site, so development always shows fresh code.
+// The worker looks after the whole site (app, landing page, FAQ); an older one for the app alone goes.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}))
+  addEventListener('load', async () => {
+    const sw = navigator.serviceWorker
+    for (const r of await sw.getRegistrations().catch(() => [])) if (new URL(r.scope).pathname !== '/') await r.unregister()
+    await sw.register('./sw.js', { scope: '/' }).catch(() => sw.register('./sw.js').catch(() => {}))
+  })
 }

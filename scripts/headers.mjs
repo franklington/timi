@@ -56,6 +56,7 @@ writeFileSync(
 
 /app/sw.js
   Cache-Control: no-cache
+  Service-Worker-Allowed: /
 
 /app/manifest.webmanifest
   Cache-Control: public, max-age=300
