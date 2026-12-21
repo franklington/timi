@@ -967,6 +967,27 @@ li.compact .b {
 .sync-paste.big::placeholder {
   opacity: 0.3;
 }
+.sync-key {
+  margin: 16px 0 0;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgb(127 127 127 / 0.1);
+  text-align: center;
+  font: 600 16px/1.6 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: 0.04em;
+  word-spacing: 0.3em;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+textarea.sync-paste.key {
+  font-size: 16px;
+  resize: none;
+}
+.sync-choice.warn {
+  margin-top: 14px;
+  width: 100%;
+  background: #f5a524;
+}
 .sync-code {
   margin: 18px 0 4px;
   text-align: center;

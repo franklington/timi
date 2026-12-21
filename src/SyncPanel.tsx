@@ -7,7 +7,7 @@ import qrcode from 'qrcode-generator'
 import { answer, parsePair, parseShort, prettyShort, showCode, sync, type Asking, type Pairing } from './sync'
 import { t } from './i18n'
 
-type Step = 'home' | 'show' | 'scan' | 'enter' | 'confirm' | 'remove' | 'drop'
+type Step = 'home' | 'show' | 'scan' | 'enter' | 'confirm' | 'remove' | 'drop' | 'key' | 'restore'
 type Code = Parameters<typeof answer>[0]
 
 let openWith: (step?: Step, code?: Code) => void = () => {}
@@ -27,7 +27,8 @@ export function syncLine() {
   if (!sync.on)
     return sync.status === 'removed'
       ? t('This device was removed from sync. Everything stays here.', 'Dieses Gerät wurde aus dem Abgleich entfernt. Alles bleibt hier.')
-      : t('Everything stays on this device.', 'Alles bleibt auf diesem Gerät.')
+      : t('Only on this device. Back it up', 'Nur auf diesem Gerät. Sichern')
+  if (!sync.keySaved && sync.status !== 'syncing') return t('Synced. Save your recovery key', 'Abgeglichen. Speichere deinen Wiederherstellungsschlüssel')
   switch (sync.status) {
     case 'ok':
       return t(`Synced, end-to-end encrypted · ${clock(sync.last)}`, `Abgeglichen, Ende-zu-Ende verschlüsselt · ${clock(sync.last)}`)
@@ -240,6 +241,7 @@ export function SyncDialog() {
   const [working, setWorking] = useState(false)
   const [digits, setDigits] = useState('')
   const [drop, setDrop] = useState<{ id: string; name: string } | null>(null)
+  const [keyText, setKeyText] = useState('')
   openWith = (st = 'home', c) => {
     setStep(st)
     setCode(c ?? null)
@@ -266,6 +268,11 @@ export function SyncDialog() {
   let body: React.ReactNode
   let foot: React.ReactNode
   const cancel = <GlassDialogClose>{t('Cancel', 'Abbrechen')}</GlassDialogClose>
+  const back = (
+    <GlassDialogClose type="submit" onClick={() => setStep('home')}>
+      {t('Back', 'Zurück')}
+    </GlassDialogClose>
+  )
 
   if (!s.available) {
     body = <GlassDialogDescription>{t('Sync isn’t switched on for this copy of Timi yet.', 'Der Abgleich ist für diese Timi-Version noch nicht eingeschaltet.')}</GlassDialogDescription>
@@ -317,6 +324,93 @@ export function SyncDialog() {
         {cancel}
         <GlassDialogClose type="submit" variant="solid" onClick={() => (setStep('scan'), void join(code))}>
           {t('Sync', 'Abgleichen')}
+        </GlassDialogClose>
+      </>
+    )
+  } else if (step === 'key' && s.on) {
+    title = t('Your recovery key', 'Dein Wiederherstellungsschlüssel')
+    body = (
+      <>
+        <GlassDialogDescription>
+          {t(
+            'With this key you get your speeches back on any device, even after your browser’s data was cleared. Keep it where you keep passwords. Anyone who has it can read your speeches.',
+            'Mit diesem Schlüssel bekommst du deine Reden auf jedem Gerät zurück, auch wenn die Browserdaten gelöscht wurden. Bewahr ihn dort auf, wo du Passwörter aufbewahrst. Wer ihn hat, kann deine Reden lesen.',
+          )}
+        </GlassDialogDescription>
+        <p className="sync-key" aria-label={t('Recovery key', 'Wiederherstellungsschlüssel')}>
+          {s.recoveryKey}
+        </p>
+        <button
+          type="button"
+          className="sync-link"
+          onClick={() =>
+            navigator.clipboard.writeText(s.recoveryKey).then(
+              () => toast(t('Recovery key copied', 'Schlüssel kopiert'), { description: t('Paste it into your password manager or a safe note.', 'Füg ihn in deinen Passwortmanager oder eine sichere Notiz ein.') }),
+              () => {},
+            )
+          }
+        >
+          {t('Copy', 'Kopieren')}
+        </button>
+      </>
+    )
+    foot = (
+      <>
+        {back}
+        <GlassDialogClose type="submit" variant="solid" onClick={() => (sync.markSaved(), setStep('home'))}>
+          {t('I saved it', 'Gespeichert')}
+        </GlassDialogClose>
+      </>
+    )
+  } else if (step === 'restore') {
+    title = t('Restore your speeches', 'Reden wiederherstellen')
+    body = (
+      <>
+        <GlassDialogDescription>{t('Enter the recovery key you saved.', 'Gib den Wiederherstellungsschlüssel ein, den du gespeichert hast.')}</GlassDialogDescription>
+        <textarea
+          className="sync-paste big key"
+          rows={3}
+          autoFocus
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          aria-label={t('Recovery key', 'Wiederherstellungsschlüssel')}
+          value={keyText}
+          onChange={(e) => setKeyText(e.target.value)}
+        />
+        {working && <p className="sync-note">{t('Restoring…', 'Wird wiederhergestellt…')}</p>}
+      </>
+    )
+    foot = (
+      <>
+        {back}
+        <GlassDialogClose
+          type="submit"
+          variant="solid"
+          onClick={async () => {
+            setWorking(true)
+            try {
+              await sync.restore(keyText)
+              setKeyText('')
+              toast.success(t('Your speeches are back', 'Deine Reden sind zurück'))
+              close()
+            } catch (e) {
+              const m = String((e as Error)?.message)
+              toast.error(
+                m === 'format'
+                  ? t('That isn’t a recovery key', 'Das ist kein Wiederherstellungsschlüssel')
+                  : m === 'none'
+                    ? t('No backup found for this key', 'Zu diesem Schlüssel gibt es keine Sicherung')
+                    : m === 'old'
+                      ? t('This key was replaced when a device was removed. Use the newer one.', 'Dieser Schlüssel wurde ersetzt, als ein Gerät entfernt wurde. Nimm den neueren.')
+                      : t('Couldn’t reach the sync relay', 'Das Abgleich-Relay ist nicht erreichbar'),
+              )
+            } finally {
+              setWorking(false)
+            }
+          }}
+        >
+          {t('Restore', 'Wiederherstellen')}
         </GlassDialogClose>
       </>
     )
@@ -394,7 +488,25 @@ export function SyncDialog() {
             ? syncLine()
             : t('Keep your pieces on all your devices. They’re encrypted on this device before they leave it; the relay in between can’t read them. No account needed.', 'Hab deine Texte auf all deinen Geräten. Sie werden auf diesem Gerät verschlüsselt, bevor sie es verlassen; das Relay dazwischen kann sie nicht lesen. Ohne Konto.')}
         </GlassDialogDescription>
+        {s.on && !s.keySaved && (
+          <button type="button" className="sync-choice main warn" onClick={() => setStep('key')}>
+            <b>{t('Save your recovery key', 'Wiederherstellungsschlüssel speichern')}</b>
+            <span>{t('So clearing your browser can’t take your speeches', 'Damit gelöschte Browserdaten deine Reden nicht mitnehmen')}</span>
+          </button>
+        )}
         <div className="sync-choices">{phone() ? [scan, show] : [show, scan]}</div>
+        {!s.on && (
+          <div className="sync-choices">
+            <button type="button" className="sync-choice" onClick={() => (sync.backup(), setStep('key'))}>
+              <b>{t('Back up this device', 'Dieses Gerät sichern')}</b>
+              <span>{t('Encrypted, with a recovery key only you keep', 'Verschlüsselt, mit einem Schlüssel, den nur du hast')}</span>
+            </button>
+            <button type="button" className="sync-choice" onClick={() => setStep('restore')}>
+              <b>{t('Restore', 'Wiederherstellen')}</b>
+              <span>{t('With your recovery key', 'Mit deinem Wiederherstellungsschlüssel')}</span>
+            </button>
+          </div>
+        )}
         <a className="sync-link" href="../faq/#sync" target="_blank" rel="noopener">
           {t('How your data is protected', 'Wie deine Daten geschützt sind')}
         </a>
@@ -430,6 +542,11 @@ export function SyncDialog() {
             <button type="button" onClick={() => void sync.now()}>
               {t('Sync now', 'Jetzt abgleichen')}
             </button>
+            {s.keySaved && (
+              <button type="button" onClick={() => setStep('key')}>
+                {t('Show recovery key', 'Wiederherstellungsschlüssel zeigen')}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

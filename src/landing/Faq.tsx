@@ -36,7 +36,14 @@ const EN: { title: string; sub: string; groups: Group[]; open: string; other: st
           [
             'That is the bigger risk. Unless you sync, your speeches live in one place. Clearing your browser’s data, or deleting Timi from your Home Screen, deletes them.',
             'Timi asks your browser to keep its storage. Chrome and Edge agree for installed or often used sites, Safari for apps on the Home Screen. In Safari without the Home Screen, a site you haven’t opened for seven days can lose its data.',
-            'So: add Timi to your Home Screen, turn on sync, or export what matters.',
+            'The safe way: in Sync devices, choose “Back up this device” and keep the recovery key in your password manager. Then even a cleared browser or a lost phone can’t take your speeches.',
+          ],
+        ],
+        [
+          'What is the recovery key?',
+          [
+            'A 52-character key that unlocks the encrypted backup of your speeches. Enter it on any device under Sync devices → Restore, and your speeches come back. Timi never sees it and can’t send you a new one, so keep it where you keep passwords.',
+            'Anyone with the key can read your speeches. When you remove a device, the key changes and Timi asks you to save the new one.',
           ],
         ],
         ['What happens when I export?', ['Timi makes a Word file of the speech on your device and hands it to you. Nothing is uploaded.']],
@@ -117,7 +124,14 @@ const DE: typeof EN = {
           [
             'Das ist das größere Risiko. Ohne Abgleich liegen deine Reden an einem einzigen Ort. Wenn du die Browserdaten löschst oder Timi vom Home-Bildschirm entfernst, sind sie weg.',
             'Timi bittet deinen Browser, seinen Speicher zu behalten. Chrome und Edge sagen bei installierten oder oft genutzten Seiten ja, Safari bei Apps auf dem Home-Bildschirm. In Safari ohne Home-Bildschirm kann eine Seite, die du sieben Tage nicht geöffnet hast, ihre Daten verlieren.',
-            'Darum: Leg Timi auf den Home-Bildschirm, schalte den Abgleich ein oder exportiere, was dir wichtig ist.',
+            'Der sichere Weg: Wähle unter „Geräte abgleichen“ die Option „Dieses Gerät sichern“ und bewahre den Wiederherstellungsschlüssel in deinem Passwortmanager auf. Dann können dir weder gelöschte Browserdaten noch ein verlorenes Handy deine Reden nehmen.',
+          ],
+        ],
+        [
+          'Was ist der Wiederherstellungsschlüssel?',
+          [
+            'Ein Schlüssel aus 52 Zeichen, der die verschlüsselte Sicherung deiner Reden öffnet. Gib ihn auf irgendeinem Gerät unter „Geräte abgleichen“ → „Wiederherstellen“ ein, und deine Reden sind zurück. Timi sieht ihn nie und kann dir keinen neuen schicken; bewahre ihn also dort auf, wo du Passwörter aufbewahrst.',
+            'Wer den Schlüssel hat, kann deine Reden lesen. Wenn du ein Gerät entfernst, ändert sich der Schlüssel, und Timi bittet dich, den neuen zu speichern.',
           ],
         ],
         ['Was passiert beim Exportieren?', ['Timi erstellt auf deinem Gerät eine Word-Datei der Rede und gibt sie dir. Es wird nichts hochgeladen.']],

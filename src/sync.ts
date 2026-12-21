@@ -118,7 +118,8 @@ async function between(pub: JsonWebKey, salt: string) {
 
 // ——— state ———
 
-type Cfg = { s: string; joined?: boolean }
+/** `saved`: the person said they keep the recovery key for this secret somewhere safe. */
+type Cfg = { s: string; joined?: boolean; saved?: boolean }
 export type Status = 'off' | 'syncing' | 'ok' | 'offline' | 'error' | 'removed'
 
 let cfg: Cfg | null = (() => {
@@ -312,6 +313,40 @@ export const sync = {
     stop()
     tell('off')
   },
+  /** Backup on its own: starts a sync with only this device, restorable with the recovery key. */
+  backup() {
+    if (!cfg) sync.join(b64u(rand(32)))
+  },
+  /** The secret, written to be kept: 52 characters in groups of four. */
+  get recoveryKey() {
+    return cfg ? toKey(unb64u(cfg.s)) : ''
+  },
+  get keySaved() {
+    return !!cfg?.saved
+  },
+  markSaved() {
+    if (!cfg) return
+    cfg.saved = true
+    saveCfg()
+    tell(status)
+  },
+  /** Brings back the pieces from the box of a recovery key. Fails if there is no such box. */
+  async restore(text: string) {
+    const bytes = fromKey(text)
+    if (!bytes) throw new Error('format')
+    const k = await derive(bytes, 'timi sync v1')
+    const res = await fetch(`${RELAY}/m/${k.id}`, { headers: auth(k.token), cache: 'no-store' })
+    if (res.status === 404 || res.status === 403) throw new Error('none')
+    if (!res.ok) throw new Error(`Relay said ${res.status}`)
+    // Is this an old key, from before a device was removed? Then the box only says where it went.
+    if ((await unseal(k.key, k.id, new Uint8Array(await res.arrayBuffer()))).moved) throw new Error('old')
+    cfg = { s: b64u(bytes), saved: true }
+    keys = null
+    localStorage.removeItem(BASE)
+    saveCfg()
+    tell('syncing')
+    return sync.now()
+  },
   /** Names this device in the list of the others. */
   async rename(name: string) {
     const m = await myself()
@@ -374,6 +409,36 @@ function stop() {
   clearTimeout(timer)
   localStorage.removeItem(BASE)
   saveCfg()
+}
+
+// ——— recovery key ———
+
+const B32 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+function toKey(b: Uint8Array) {
+  let bits = 0
+  let v = 0
+  let out = ''
+  for (const x of b) {
+    v = (v << 8) | x
+    bits += 8
+    while (bits >= 5) out += B32[(v >>> (bits -= 5)) & 31]
+  }
+  if (bits) out += B32[(v << (5 - bits)) & 31]
+  return out.replace(/(.{4})(?=.)/g, '$1-')
+}
+function fromKey(text: string) {
+  const c = text.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  if (c.length !== 52 || ![...c].every((x) => B32.includes(x))) return null
+  const out = new Uint8Array(32)
+  let bits = 0
+  let v = 0
+  let i = 0
+  for (const ch of c) {
+    v = ((v << 5) | B32.indexOf(ch)) & 0xffff
+    bits += 5
+    if (bits >= 8 && i < 32) out[i++] = (v >>> (bits -= 8)) & 255
+  }
+  return out
 }
 
 // ——— pairing ———
