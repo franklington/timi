@@ -1691,10 +1691,61 @@ void main() {
 }
 `
 
+// Timi: slow graphics get the plain CSS look instead of a glass that stutters.
+// - WebGL drawn by the processor (a browser that distrusts the graphics driver, as Edge on some
+//   Windows machines does) is refused: failIfMajorPerformanceCaveat, and the renderer's name.
+// - The engine's frames are watched: if they stay slow (under ~22 fps) for two stretches in a row,
+//   the context is let go and every surface falls back, as when a context is lost.
+// - Either is remembered for two weeks, so the next start is quick at once; then it tries again.
+const PLAIN_KEY = 'glass.plain'
+const PLAIN_FOR = 14 * 24 * 3600e3
+/** `glass.force` = 1 in local storage: glass whatever the machine (for testing, or by choice). */
+const forced = () => {
+  try {
+    return localStorage.getItem('glass.force') === '1'
+  } catch {
+    return false
+  }
+}
+const plainRemembered = () => {
+  try {
+    return !forced() && Date.now() - Number(localStorage.getItem(PLAIN_KEY) || 0) < PLAIN_FOR
+  } catch {
+    return false
+  }
+}
+const rememberPlain = () => {
+  try {
+    localStorage.setItem(PLAIN_KEY, String(Date.now()))
+  } catch {}
+}
+const SOFTWARE = /SwiftShader|llvmpipe|softpipe|Software|Basic Render|Microsoft Basic|WARP/i
+
 function createEngine(): GlassEngine | null {
+  if (plainRemembered()) return null
   const glCanvas = document.createElement('canvas')
-  const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
+  const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, failIfMajorPerformanceCaveat: !forced() })
   if (!gl) return null
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  if (info && !forced() && SOFTWARE.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))) {
+    rememberPlain()
+    return null
+  }
+  // The watch on slow frames (see above): the middle gap of 30 frames, so one hitch (a picture
+  // of the page taken, a font arriving) doesn't count; two slow stretches in a row do.
+  const gaps: number[] = []
+  let strikes = 0
+  const watch = (gap: number) => {
+    if (document.hidden) return
+    gaps.push(gap)
+    if (gaps.length < 30) return
+    gaps.sort((a, b) => a - b)
+    strikes = gaps[15] > 45 ? strikes + 1 : 0
+    gaps.length = 0
+    if (strikes < 2) return
+    rememberPlain()
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+  }
   const compile = (type: number, src: string) => {
     const s = gl.createShader(type)
     if (!s) return null
@@ -3107,6 +3158,7 @@ function createEngine(): GlassEngine | null {
   const frame = (now: number) => {
     raf = 0
     if (dead) return
+    if (last) watch(now - last)
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60
     last = now
     const still = reduced.matches
